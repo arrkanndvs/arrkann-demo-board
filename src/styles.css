@@ -104,7 +104,7 @@ button, input, select { font: inherit; }
 
 .board-grid, .demo-row {
   display: grid;
-  grid-template-columns: 82px minmax(280px, 2fr) 108px 82px 82px 46px 52px 68px 132px 98px;
+  grid-template-columns: 76px minmax(300px, 2.3fr) 104px 72px 72px 42px 48px 60px 112px 126px;
   gap: 6px;
   align-items: center;
 }
@@ -255,20 +255,24 @@ button, input, select { font: inherit; }
 .sublet--complete .sublet-type,
 .sublet--complete .sublet-status { color: var(--ready); }
 
-.status-chip {
+.stage-chip {
   justify-self: start;
+  max-width: 100%;
   border-radius: 999px;
-  padding: 4px 7px;
+  padding: 5px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 8.5px;
   font-weight: 900;
-  letter-spacing: .035em;
-  color: white;
+  letter-spacing: .025em;
+  line-height: 1;
   white-space: nowrap;
 }
-.status-chip--ready { background: var(--ready); }
-.status-chip--in-progress { background: var(--progress); color: #402f00; }
-.status-chip--at-risk { background: var(--risk); }
-.status-chip--scheduled { background: var(--scheduled); }
+.stage-chip--unscheduled { background: #dce4e5; color: #40565a; }
+.stage-chip--queued { background: #f6df9f; color: #5b4300; }
+.stage-chip--in-pdi { background: #cfe3e6; color: var(--night-sky); }
+.stage-chip--ready-detail { background: #bcdcf1; color: #174f74; }
+.stage-chip--complete { background: #bfe2ca; color: #1f6a43; }
 
 .blocker {
   grid-column: 2 / -1;
@@ -420,7 +424,7 @@ button, input, select { font: inherit; }
 @media (max-width: 1150px) {
   .board-body { grid-template-columns: minmax(0, 1fr) 200px; }
   .board-grid, .demo-row {
-    grid-template-columns: 70px minmax(170px, 1.5fr) 80px 66px 66px 38px 42px 58px 105px 84px;
+    grid-template-columns: 68px minmax(185px, 1.7fr) 78px 60px 60px 34px 38px 50px 90px 104px;
     font-size: 10px;
   }
 }
@@ -438,7 +442,7 @@ button, input, select { font: inherit; }
   .demo-row > div:nth-child(n+4):nth-child(-n+9) { display: none; }
   .stock-cell { grid-column: 1; }
   .unit-cell { grid-column: 2; grid-row: 1 / span 2; display: grid; gap: 2px; }
-  .status-chip { grid-column: 3; grid-row: 1; }
+  .stage-chip { grid-column: 3; grid-row: 1; }
   .blocker { grid-column: 2 / -1 !important; }
   .side-panel { grid-template-columns: 1fr; }
   .staff-shell { padding: 18px; }
