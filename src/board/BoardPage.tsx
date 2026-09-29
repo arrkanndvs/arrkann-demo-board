@@ -277,7 +277,7 @@ export function BoardPage() {
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
-            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Sublet</span><span>Stage</span>
+            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>ProPak</span><span>Sublet</span><span>Stage</span>
           </div>
 
           <div className="weekly-rows">
