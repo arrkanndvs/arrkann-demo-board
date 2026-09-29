@@ -87,7 +87,7 @@ button, input, select { font: inherit; }
 .board-body {
   height: calc(100vh - 78px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: 10px;
   padding: 10px;
 }
@@ -312,8 +312,10 @@ button, input, select { font: inherit; }
 
 .side-panel {
   min-width: 0;
+  height: 100%;
   display: grid;
-  align-content: start;
+  grid-template-rows: auto auto auto minmax(120px, 1fr);
+  align-content: stretch;
   gap: 8px;
 }
 
@@ -365,24 +367,123 @@ button, input, select { font: inherit; }
 .next-card h3 { margin: 2px 0; font-size: 17px; }
 .next-card p { color: var(--muted); margin: 0 0 8px; font-size: 10.5px; line-height: 1.2; }
 
-.announcement-card, .legend-card { padding: 11px; }
+.huddle-card {
+  padding: 11px;
+  border-top: 4px solid var(--night-sky) !important;
+}
+.huddle-heading,
+.huddle-department__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.huddle-month {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+.huddle-department {
+  margin-top: 8px;
+}
+.huddle-department--parts {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.huddle-department__header strong {
+  color: var(--night-sky);
+  font-size: 11px;
+  letter-spacing: .06em;
+}
+.huddle-department__header span {
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #53676a;
+}
+.budget-progress {
+  height: 7px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e3e9e8;
+}
+.budget-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--night-sky);
+}
+.budget-progress--parts span {
+  background: var(--ready);
+}
+.huddle-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-top: 6px;
+}
+.huddle-metrics span {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.huddle-metrics small {
+  color: var(--muted);
+  font-size: 6.8px;
+  font-weight: 900;
+  letter-spacing: .035em;
+}
+.huddle-metrics strong {
+  color: var(--ink);
+  font-size: 9px;
+  white-space: nowrap;
+}
+.hours-target {
+  margin-top: 8px;
+  padding: 7px 8px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  border-radius: 8px;
+  background: #eef6f5;
+  border: 1px solid #cfe0dd;
+}
+.hours-target > strong {
+  grid-row: 1 / span 2;
+  color: var(--night-sky);
+  font-size: 28px;
+  line-height: .9;
+}
+.hours-target > span {
+  color: var(--night-sky);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .035em;
+}
+.hours-target > small {
+  color: var(--muted);
+  font-size: 7.5px;
+  font-weight: 700;
+}
+.budget-ahead { color: var(--ready) !important; }
+
+.announcement-card {
+  min-height: 0;
+  padding: 13px 12px;
+  overflow: hidden;
+}
 .announcement-card ul {
-  margin: 6px 0 0;
-  padding-left: 15px;
+  margin: 9px 0 0;
+  padding-left: 17px;
   color: #3f5559;
 }
 .announcement-card li {
-  margin: 4px 0;
-  line-height: 1.2;
-  font-size: 9.5px;
-}
-.legend-grid {
-  margin-top: 7px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px 6px;
-  font-size: 9px;
-  color: #42585c;
+  margin: 7px 0;
+  line-height: 1.25;
+  font-size: 10px;
 }
 
 /* Staff workspace keeps a roomier desktop layout. */
@@ -422,7 +523,7 @@ button, input, select { font: inherit; }
 .staff-row:last-child { border-bottom: 0; }
 
 @media (max-width: 1150px) {
-  .board-body { grid-template-columns: minmax(0, 1fr) 200px; }
+  .board-body { grid-template-columns: minmax(0, 1fr) 230px; }
   .board-grid, .demo-row {
     grid-template-columns: 68px minmax(185px, 1.7fr) 78px 60px 60px 34px 38px 50px 90px 104px;
     font-size: 10px;
