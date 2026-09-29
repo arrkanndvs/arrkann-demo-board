@@ -17,7 +17,7 @@ Visible fields:
 - Service status
 - Detail status
 - Protection status
-- Rock Guard sublet status/date when required
+- Sublet type, status, and scheduled date/time when required
 - Overall readiness
 
 Sidebar:
@@ -48,12 +48,12 @@ Current display states:
 Row color communicates the most important operational state using this precedence:
 1. At Risk: light red
 2. Everything required complete / ready for demo: light green
-3. Rock Guard required but not scheduled: light magenta
-4. Rock Guard scheduled but not complete: light orange
+3. Sublet required but not scheduled: light magenta
+4. Sublet scheduled but not complete: light orange
 5. PDI/service complete and ready for detail: light blue
 6. Otherwise: neutral white
 
-Red overrides every other incomplete state. Rock Guard is hidden when not required. A required Rock Guard job must be complete before the unit can be Ready.
+Red overrides every other incomplete state. Sublet is hidden when not required. Staff enter a free-text sublet type (for example Rock Guard, Floor Repair, or Paint Protection Film (3M)). A required sublet must be complete before the unit can be Ready.
 
 The final time-based At Risk thresholds will be configurable. Current concept:
 - Ready: all required work complete
