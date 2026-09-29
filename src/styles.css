@@ -150,8 +150,32 @@ button, input, select { font: inherit; }
 }
 .demo-row--ready { border-left-color: var(--ready); }
 .demo-row--in-progress { border-left-color: var(--progress); }
-.demo-row--at-risk { border-left-color: var(--risk); background: #fff7f6; }
+.demo-row--at-risk { border-left-color: var(--risk); }
 .demo-row--scheduled { border-left-color: var(--scheduled); }
+
+.demo-row-tone--complete {
+  background: #e8f5ec;
+  border-left-color: #3f9b63;
+}
+.demo-row-tone--ready-detail {
+  background: #e8f2fb;
+  border-left-color: #5c98c3;
+}
+.demo-row-tone--risk {
+  background: #fde9e7;
+  border-left-color: var(--risk);
+}
+.demo-row-tone--rock-guard-unscheduled {
+  background: #f8e7f2;
+  border-left-color: #b85c96;
+}
+.demo-row-tone--rock-guard-scheduled {
+  background: #fff0dc;
+  border-left-color: #d68a2d;
+}
+.demo-row-tone--neutral {
+  background: #ffffff;
+}
 
 .time-cell {
   font-weight: 900;
