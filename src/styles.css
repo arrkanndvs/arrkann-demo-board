@@ -104,7 +104,7 @@ button, input, select { font: inherit; }
 
 .board-grid, .demo-row {
   display: grid;
-  grid-template-columns: 82px minmax(300px, 2fr) 108px 82px 82px 46px 52px 58px 98px;
+  grid-template-columns: 82px minmax(280px, 2fr) 108px 82px 82px 46px 52px 122px 98px;
   gap: 6px;
   align-items: center;
 }
@@ -141,7 +141,7 @@ button, input, select { font: inherit; }
 
 .demo-row {
   position: relative;
-  min-height: 39px;
+  min-height: 44px;
   padding: 3px 8px;
   border-bottom: 1px solid #e5ebea;
   border-left: 5px solid transparent;
@@ -193,6 +193,41 @@ button, input, select { font: inherit; }
   text-align: center;
   color: var(--night-sky);
 }
+
+.protection-cell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+.protection-cell > .work-cell {
+  flex: 0 0 18px;
+}
+.rock-guard {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.rock-guard strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 8.5px;
+  letter-spacing: .02em;
+}
+.rock-guard small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 7.8px;
+  font-weight: 800;
+}
+.rock-guard--required strong,
+.rock-guard--required small { color: var(--risk); }
+.rock-guard--scheduled strong { color: var(--night-sky); }
+.rock-guard--complete strong { color: var(--ready); }
 
 .status-chip {
   justify-self: start;
@@ -359,7 +394,7 @@ button, input, select { font: inherit; }
 @media (max-width: 1150px) {
   .board-body { grid-template-columns: minmax(0, 1fr) 200px; }
   .board-grid, .demo-row {
-    grid-template-columns: 70px minmax(180px, 1.5fr) 80px 66px 66px 38px 42px 46px 84px;
+    grid-template-columns: 70px minmax(170px, 1.5fr) 80px 66px 66px 38px 42px 92px 84px;
     font-size: 10px;
   }
 }
