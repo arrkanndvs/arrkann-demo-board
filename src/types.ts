@@ -1,6 +1,6 @@
 export type WorkStatus = "not-started" | "in-progress" | "complete" | "na";
 export type OverallStatus = "scheduled" | "in-progress" | "ready" | "at-risk";
-export type RockGuardStatus = "required" | "scheduled" | "complete";
+export type SubletStatus = "required" | "scheduled" | "complete";
 
 export interface RockGuardWork {
   status: RockGuardStatus;
@@ -19,6 +19,6 @@ export interface DemoRecord {
   service: WorkStatus;
   detail: WorkStatus;
   protection: WorkStatus;
-  rockGuard?: RockGuardWork;
+  sublet?: SubletWork;
   blocker?: string;
 }
