@@ -21,9 +21,7 @@ Visible fields:
 - Workflow stage
 
 Sidebar:
-- demos today
-- ready / in progress / at risk counts
-- next demo
+- compact next demo
 - Morning Huddle KPI card
   - Service GP / budget / remaining
   - Service percent to budget
@@ -32,6 +30,7 @@ Sidebar:
   - Parts GP / budget / remaining or ahead
   - Parts percent to budget
 - larger announcements area
+- no work-status legend or separate Today's Demos card; schedule day headers and top-right risk count carry that information
 
 ### Morning Huddle calculation
 Monthly setup values:
