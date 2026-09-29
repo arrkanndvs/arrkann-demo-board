@@ -21,11 +21,11 @@ function workLabel(status: WorkStatus) {
 
 function overallStatus(demo: DemoRecord): OverallStatus {
   const required = [demo.service, demo.detail, demo.protection].filter((s) => s !== "na");
-  const rockGuardIncomplete = demo.rockGuard && demo.rockGuard.status !== "complete";
+  const subletIncomplete = demo.sublet && demo.sublet.status !== "complete";
 
-  if (required.every((s) => s === "complete") && !rockGuardIncomplete) return "ready";
+  if (required.every((s) => s === "complete") && !subletIncomplete) return "ready";
   if (demo.blocker) return "at-risk";
-  if (rockGuardIncomplete || required.some((s) => s === "in-progress" || s === "complete")) return "in-progress";
+  if (subletIncomplete || required.some((s) => s === "in-progress" || s === "complete")) return "in-progress";
   return "scheduled";
 }
 
@@ -34,8 +34,8 @@ function rowTone(demo: DemoRecord) {
 
   if (status === "at-risk") return "risk";
   if (status === "ready") return "complete";
-  if (demo.rockGuard?.status === "required") return "rock-guard-unscheduled";
-  if (demo.rockGuard?.status === "scheduled") return "rock-guard-scheduled";
+  if (demo.sublet?.status === "required") return "sublet-unscheduled";
+  if (demo.sublet?.status === "scheduled") return "sublet-scheduled";
   if (demo.service === "complete") return "ready-detail";
   return "neutral";
 }
@@ -69,7 +69,7 @@ function formatTime(date: Date) {
   });
 }
 
-function formatRockGuardDate(date: Date) {
+function formatSubletDate(date: Date) {
   const day = date.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase();
   const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
   return `${day} · ${time}`;
@@ -148,17 +148,18 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
       <div className="work-cell" title={demo.service}>{workLabel(demo.service)}</div>
       <div className="work-cell" title={demo.detail}>{workLabel(demo.detail)}</div>
       <div className="work-cell" title={demo.protection}>{workLabel(demo.protection)}</div>
-      <div className="rock-guard-cell">
-        {demo.rockGuard && (
-          <span className={`rock-guard rock-guard--${demo.rockGuard.status}`}>
-            <strong>
-              {demo.rockGuard.status === "required"
+      <div className="sublet-cell">
+        {demo.sublet && (
+          <span className={`sublet sublet--${demo.sublet.status}`}>
+            <strong className="sublet-type">{demo.sublet.type}</strong>
+            <span className="sublet-status">
+              {demo.sublet.status === "required"
                 ? "NOT SCHEDULED"
-                : demo.rockGuard.status === "scheduled"
+                : demo.sublet.status === "scheduled"
                   ? "SCHEDULED"
                   : "COMPLETE"}
-            </strong>
-            {demo.rockGuard.scheduledAt && <small>{formatRockGuardDate(demo.rockGuard.scheduledAt)}</small>}
+            </span>
+            {demo.sublet.scheduledAt && <small>{formatSubletDate(demo.sublet.scheduledAt)}</small>}
           </span>
         )}
       </div>
@@ -241,7 +242,7 @@ export function BoardPage() {
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
-            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Rock Guard</span><span>Status</span>
+            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Sublet</span><span>Status</span>
           </div>
 
           <div className="weekly-rows">
