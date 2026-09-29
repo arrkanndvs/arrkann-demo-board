@@ -215,10 +215,6 @@ export function BoardPage() {
   const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
   const pageDuration = pageIndex === 0 ? FIRST_PAGE_DURATION_MS : OTHER_PAGE_DURATION_MS;
 
-  const todays = upcoming.filter((d) => sameDay(d.scheduledAt, todayStart));
-  const ready = todays.filter((d) => overallStatus(d) === "ready").length;
-  const risk = todays.filter((d) => overallStatus(d) === "at-risk").length;
-  const progress = todays.filter((d) => overallStatus(d) === "in-progress").length;
   const upcomingRisk = upcoming.filter((d) => overallStatus(d) === "at-risk").length;
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
   const servicePercent = budgetPercent(morningHuddle.service.actualGp, morningHuddle.service.budgetGp);
@@ -315,26 +311,20 @@ export function BoardPage() {
         </section>
 
         <aside className="side-panel">
-          <section className="kpi-card">
-            <div className="sidebar-title">Today's Demos</div>
-            <div className="kpi-summary">
-              <div className="kpi-total">{todays.length}</div>
-              <div>
-                <div className="kpi-line"><span className="dot dot--ready" />{ready} Ready</div>
-                <div className="kpi-line"><span className="dot dot--progress" />{progress} In Progress</div>
-                <div className="kpi-line"><span className="dot dot--risk" />{risk} At Risk</div>
-              </div>
-            </div>
-          </section>
-
           <section className="next-card">
-            <span className="eyebrow">Next Demo</span>
             {nextDemo ? <>
-              <strong>{formatTime(nextDemo.scheduledAt)}</strong>
-              <h3>{nextDemo.customer}</h3>
-              <p>{nextDemo.unit}</p>
-              <div className={`stage-chip stage-chip--${nextDemo.stage}`}>
-                {stageText(nextDemo.stage, nextDemo.pdiTech)}
+              <div className="next-card__top">
+                <span className="eyebrow">Next Demo</span>
+                <strong>{formatTime(nextDemo.scheduledAt)}</strong>
+              </div>
+              <div className="next-card__body">
+                <div className="next-card__unit">
+                  <h3>{nextDemo.customer}</h3>
+                  <p>{nextDemo.unit}</p>
+                </div>
+                <div className={`stage-chip stage-chip--${nextDemo.stage}`}>
+                  {stageText(nextDemo.stage, nextDemo.pdiTech)}
+                </div>
               </div>
             </> : <p>No more demos scheduled.</p>}
           </section>
