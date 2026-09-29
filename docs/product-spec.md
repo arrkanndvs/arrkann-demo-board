@@ -24,7 +24,14 @@ Sidebar:
 - demos today
 - ready / in progress / at risk counts
 - next demo
-- announcements
+- Morning Huddle KPI card
+  - Service GP / budget / remaining
+  - Service percent to budget
+  - collectable hours required
+  - collectable hours required per tech per remaining workday
+  - Parts GP / budget / remaining or ahead
+  - Parts percent to budget
+- larger announcements area
 
 ## Staff workflow
 V1 staff functions:
