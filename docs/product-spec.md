@@ -17,6 +17,7 @@ Visible fields:
 - Service status
 - Detail status
 - Protection status
+- Rock Guard sublet status/date when required
 - Overall readiness
 
 Sidebar:
@@ -37,16 +38,26 @@ V1 staff functions:
 - add short blocker note
 - manage announcements
 
-## Status logic
-Initial display states:
+## Status and row-color logic
+Current display states:
 - Scheduled
 - In Progress
 - Ready
 - At Risk
 
-The final thresholds will be configurable. Initial concept:
+Row color communicates the most important operational state using this precedence:
+1. At Risk: light red
+2. Everything required complete / ready for demo: light green
+3. Rock Guard required but not scheduled: light magenta
+4. Rock Guard scheduled but not complete: light orange
+5. PDI/service complete and ready for detail: light blue
+6. Otherwise: neutral white
+
+Red overrides every other incomplete state. Rock Guard is hidden when not required. A required Rock Guard job must be complete before the unit can be Ready.
+
+The final time-based At Risk thresholds will be configurable. Current concept:
 - Ready: all required work complete
-- At Risk: demo is close and required work remains incomplete
+- At Risk: explicit blocker today; future time-based rules to follow
 - In Progress: work has started but is not complete
 - Scheduled: future work not started
 
