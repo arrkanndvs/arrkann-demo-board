@@ -6,6 +6,19 @@ const TARGET_DEMOS_PER_PAGE = 9;
 const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
 
+const morningHuddle = {
+  service: {
+    actualGp: 75033,
+    budgetGp: 88963,
+    hoursRequired: 96,
+    hoursPerTechDay: 8.7,
+  },
+  parts: {
+    actualGp: 24561,
+    budgetGp: 20542,
+  },
+};
+
 type DemoGroup = {
   key: string;
   date: Date;
@@ -58,6 +71,18 @@ function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear()
     && a.getMonth() === b.getMonth()
     && a.getDate() === b.getDate();
+}
+
+function formatCurrency(value: number) {
+  return value.toLocaleString([], {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
+  });
+}
+
+function budgetPercent(actual: number, budget: number) {
+  return budget > 0 ? Math.round((actual / budget) * 100) : 0;
 }
 
 function formatTime(date: Date) {
@@ -194,6 +219,10 @@ export function BoardPage() {
   const progress = todays.filter((d) => overallStatus(d) === "in-progress").length;
   const upcomingRisk = upcoming.filter((d) => overallStatus(d) === "at-risk").length;
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
+  const servicePercent = budgetPercent(morningHuddle.service.actualGp, morningHuddle.service.budgetGp);
+  const serviceRemaining = Math.max(0, morningHuddle.service.budgetGp - morningHuddle.service.actualGp);
+  const partsPercent = budgetPercent(morningHuddle.parts.actualGp, morningHuddle.parts.budgetGp);
+  const partsDifference = morningHuddle.parts.actualGp - morningHuddle.parts.budgetGp;
 
   useEffect(() => {
     if (pages.length <= 1) return;
@@ -301,6 +330,51 @@ export function BoardPage() {
             </> : <p>No more demos scheduled.</p>}
           </section>
 
+          <section className="huddle-card">
+            <div className="huddle-heading">
+              <span className="eyebrow">Morning Huddle</span>
+              <span className="huddle-month">{new Date().toLocaleDateString([], { month: "long" }).toUpperCase()} MTD</span>
+            </div>
+
+            <div className="huddle-department">
+              <div className="huddle-department__header">
+                <strong>SERVICE</strong>
+                <span>{servicePercent}% TO BUDGET</span>
+              </div>
+              <div className="budget-progress" aria-label={`Service ${servicePercent}% to budget`}>
+                <span style={{ width: `${Math.min(servicePercent, 100)}%` }} />
+              </div>
+              <div className="huddle-metrics">
+                <span><small>GP</small><strong>{formatCurrency(morningHuddle.service.actualGp)}</strong></span>
+                <span><small>BUDGET</small><strong>{formatCurrency(morningHuddle.service.budgetGp)}</strong></span>
+                <span><small>REMAINING</small><strong>{formatCurrency(serviceRemaining)}</strong></span>
+              </div>
+              <div className="hours-target">
+                <strong>{morningHuddle.service.hoursPerTechDay.toFixed(1)}</strong>
+                <span>HRS / TECH / DAY</span>
+                <small>{morningHuddle.service.hoursRequired} collectable hrs remaining</small>
+              </div>
+            </div>
+
+            <div className="huddle-department huddle-department--parts">
+              <div className="huddle-department__header">
+                <strong>PARTS</strong>
+                <span className={partsPercent >= 100 ? "budget-ahead" : ""}>{partsPercent}% TO BUDGET</span>
+              </div>
+              <div className="budget-progress budget-progress--parts" aria-label={`Parts ${partsPercent}% to budget`}>
+                <span style={{ width: `${Math.min(partsPercent, 100)}%` }} />
+              </div>
+              <div className="huddle-metrics">
+                <span><small>GP</small><strong>{formatCurrency(morningHuddle.parts.actualGp)}</strong></span>
+                <span><small>BUDGET</small><strong>{formatCurrency(morningHuddle.parts.budgetGp)}</strong></span>
+                <span>
+                  <small>{partsDifference >= 0 ? "AHEAD" : "REMAINING"}</small>
+                  <strong className={partsDifference >= 0 ? "budget-ahead" : ""}>{formatCurrency(Math.abs(partsDifference))}</strong>
+                </span>
+              </div>
+            </div>
+          </section>
+
           <section className="announcement-card">
             <span className="eyebrow">Announcements</span>
             <ul>
@@ -308,16 +382,6 @@ export function BoardPage() {
               <li>Escalate blockers before demo time.</li>
               <li>Final clean and protection before customer arrival.</li>
             </ul>
-          </section>
-
-          <section className="legend-card">
-            <span className="eyebrow">Work Status</span>
-            <div className="legend-grid">
-              <span>✓ Complete</span>
-              <span>● In Progress</span>
-              <span>○ Not Started</span>
-              <span>— N/A</span>
-            </div>
           </section>
         </aside>
       </div>
