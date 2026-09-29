@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { mockDemos } from "../data/mockDemos";
-import type { DemoRecord, OverallStatus, WorkStatus } from "../types";
+import type { DemoRecord, DemoStage, OverallStatus, WorkStatus } from "../types";
 
 const TARGET_DEMOS_PER_PAGE = 9;
 const FIRST_PAGE_DURATION_MS = 15000;
@@ -36,17 +36,16 @@ function rowTone(demo: DemoRecord) {
   if (status === "ready") return "complete";
   if (demo.sublet?.status === "required") return "sublet-unscheduled";
   if (demo.sublet?.status === "scheduled") return "sublet-scheduled";
-  if (demo.service === "complete") return "ready-detail";
+  if (demo.stage === "ready-detail") return "ready-detail";
   return "neutral";
 }
 
-function statusText(status: OverallStatus) {
-  return {
-    ready: "READY",
-    "in-progress": "IN PROGRESS",
-    "at-risk": "AT RISK",
-    scheduled: "SCHEDULED",
-  }[status];
+function stageText(stage: DemoStage, pdiTech: string) {
+  if (stage === "unscheduled") return "UNSCHEDULED";
+  if (stage === "queued") return pdiTech && pdiTech !== "—" ? `NEXT: ${pdiTech.toUpperCase()}` : "NEXT";
+  if (stage === "in-pdi") return pdiTech && pdiTech !== "—" ? `PDI: ${pdiTech.toUpperCase()}` : "IN PDI";
+  if (stage === "ready-detail") return "READY FOR DETAIL";
+  return "COMPLETE";
 }
 
 function startOfToday() {
@@ -163,7 +162,9 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
           </span>
         )}
       </div>
-      <div className={`status-chip status-chip--${status}`}>{statusText(status)}</div>
+      <div className={`stage-chip stage-chip--${demo.stage}`}>
+        {stageText(demo.stage, demo.pdiTech)}
+      </div>
       {demo.blocker && <div className="blocker">{demo.blocker}</div>}
     </div>
   );
@@ -242,7 +243,7 @@ export function BoardPage() {
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
-            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Sublet</span><span>Status</span>
+            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Sublet</span><span>Stage</span>
           </div>
 
           <div className="weekly-rows">
@@ -294,8 +295,8 @@ export function BoardPage() {
               <strong>{formatTime(nextDemo.scheduledAt)}</strong>
               <h3>{nextDemo.customer}</h3>
               <p>{nextDemo.unit}</p>
-              <div className={`status-chip status-chip--${overallStatus(nextDemo)}`}>
-                {statusText(overallStatus(nextDemo))}
+              <div className={`stage-chip stage-chip--${nextDemo.stage}`}>
+                {stageText(nextDemo.stage, nextDemo.pdiTech)}
               </div>
             </> : <p>No more demos scheduled.</p>}
           </section>
@@ -303,9 +304,9 @@ export function BoardPage() {
           <section className="announcement-card">
             <span className="eyebrow">Announcements</span>
             <ul>
-              <li>Update status as work is completed.</li>
+              <li>Update stage as work moves through the shop.</li>
               <li>Escalate blockers before demo time.</li>
-              <li>Final demo clean before customer arrival.</li>
+              <li>Final clean and protection before customer arrival.</li>
             </ul>
           </section>
 
