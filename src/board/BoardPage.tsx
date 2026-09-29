@@ -1,7 +1,16 @@
+import { useEffect, useMemo, useState } from "react";
 import { mockDemos } from "../data/mockDemos";
 import type { DemoRecord, OverallStatus, WorkStatus } from "../types";
 
-const MAX_VISIBLE_DEMOS = 20;
+const TARGET_DEMOS_PER_PAGE = 9;
+const FIRST_PAGE_DURATION_MS = 15000;
+const OTHER_PAGE_DURATION_MS = 10000;
+
+type DemoGroup = {
+  key: string;
+  date: Date;
+  demos: DemoRecord[];
+};
 
 function workLabel(status: WorkStatus) {
   if (status === "complete") return "✓";
@@ -66,6 +75,40 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
+function groupByDay(demos: DemoRecord[]) {
+  return demos.reduce<DemoGroup[]>((acc, demo) => {
+    const key = dateKey(demo.scheduledAt);
+    const existing = acc.find((group) => group.key === key);
+
+    if (existing) existing.demos.push(demo);
+    else acc.push({ key, date: demo.scheduledAt, demos: [demo] });
+
+    return acc;
+  }, []);
+}
+
+function paginateGroups(groups: DemoGroup[]) {
+  const pages: DemoGroup[][] = [];
+  let page: DemoGroup[] = [];
+  let demoCount = 0;
+
+  for (const group of groups) {
+    const wouldOverflow = page.length > 0 && demoCount + group.demos.length > TARGET_DEMOS_PER_PAGE;
+
+    if (wouldOverflow) {
+      pages.push(page);
+      page = [];
+      demoCount = 0;
+    }
+
+    page.push(group);
+    demoCount += group.demos.length;
+  }
+
+  if (page.length > 0) pages.push(page);
+  return pages;
+}
+
 function DemoRow({ demo }: { demo: DemoRecord }) {
   const status = overallStatus(demo);
 
@@ -92,28 +135,43 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
 }
 
 export function BoardPage() {
-  const now = new Date();
+  const [pageIndex, setPageIndex] = useState(0);
   const todayStart = startOfToday();
+  const now = new Date();
 
-  const upcoming = [...mockDemos]
-    .filter((d) => d.scheduledAt >= todayStart)
-    .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+  const upcoming = useMemo(
+    () => [...mockDemos]
+      .filter((d) => d.scheduledAt >= todayStart)
+      .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime()),
+    [todayStart.getTime()],
+  );
 
-  const visible = upcoming.slice(0, MAX_VISIBLE_DEMOS);
+  const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
+  const pages = useMemo(() => paginateGroups(groups), [groups]);
+  const activePage = pages[pageIndex] ?? pages[0] ?? [];
+  const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
+  const pageDuration = pageIndex === 0 ? FIRST_PAGE_DURATION_MS : OTHER_PAGE_DURATION_MS;
+
   const todays = upcoming.filter((d) => sameDay(d.scheduledAt, todayStart));
   const ready = todays.filter((d) => overallStatus(d) === "ready").length;
   const risk = todays.filter((d) => overallStatus(d) === "at-risk").length;
   const progress = todays.filter((d) => overallStatus(d) === "in-progress").length;
-
+  const upcomingRisk = upcoming.filter((d) => overallStatus(d) === "at-risk").length;
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
 
-  const groups = visible.reduce<Array<{ key: string; date: Date; demos: DemoRecord[] }>>((acc, demo) => {
-    const key = dateKey(demo.scheduledAt);
-    const existing = acc.find((group) => group.key === key);
-    if (existing) existing.demos.push(demo);
-    else acc.push({ key, date: demo.scheduledAt, demos: [demo] });
-    return acc;
-  }, []);
+  useEffect(() => {
+    if (pages.length <= 1) return;
+
+    const timer = window.setTimeout(() => {
+      setPageIndex((current) => (current + 1) % pages.length);
+    }, pageDuration);
+
+    return () => window.clearTimeout(timer);
+  }, [pageIndex, pageDuration, pages.length]);
+
+  useEffect(() => {
+    if (pageIndex >= pages.length) setPageIndex(0);
+  }, [pageIndex, pages.length]);
 
   return (
     <main className="board-shell">
@@ -125,10 +183,24 @@ export function BoardPage() {
             <h1>DEMO / DELIVERY BOARD</h1>
           </div>
         </div>
+
         <div className="date-lockup">
           <strong>{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</strong>
-          <span>{visible.length} upcoming demos shown</span>
+          <div className="page-meta">
+            {pages.length > 1
+              ? <span>PAGE {pageIndex + 1} OF {pages.length} · {pageDemoCount} DEMOS</span>
+              : <span>{upcoming.length} UPCOMING DEMOS</span>}
+            {upcomingRisk > 0 && <span className="page-risk">● {upcomingRisk} AT RISK</span>}
+          </div>
         </div>
+
+        {pages.length > 1 && (
+          <div
+            key={`progress-${pageIndex}`}
+            className="page-progress"
+            style={{ animationDuration: `${pageDuration}ms` }}
+          />
+        )}
       </header>
 
       <div className="board-body">
@@ -139,7 +211,7 @@ export function BoardPage() {
           </div>
 
           <div className="weekly-rows">
-            {groups.map((group) => (
+            {activePage.map((group) => (
               <div className="day-group" key={group.key}>
                 <div className="day-divider">
                   <strong>{formatDay(group.date)}</strong>
@@ -150,9 +222,20 @@ export function BoardPage() {
             ))}
           </div>
 
-          {upcoming.length > MAX_VISIBLE_DEMOS && (
-            <div className="more-demos">
-              + {upcoming.length - MAX_VISIBLE_DEMOS} more scheduled beyond this view
+          {pages.length > 1 && (
+            <div className="page-footer">
+              <div className="page-dots" aria-label="Schedule pages">
+                {pages.map((_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    className={index === pageIndex ? "page-dot page-dot--active" : "page-dot"}
+                    aria-label={`Show page ${index + 1}`}
+                    onClick={() => setPageIndex(index)}
+                  />
+                ))}
+              </div>
+              <span>Auto-advances {pageIndex === 0 ? "in 15 seconds" : "in 10 seconds"}</span>
             </div>
           )}
         </section>
