@@ -13,7 +13,7 @@ export const mockDemos: DemoRecord[] = [
     id: "demo-1", scheduledAt: at(0, 10), customer: "Mrochuk", unit: "2026 Sprinter 826 Thrive",
     stockNumber: "186027", vinLast6: "A10284", demoTech: "John", pdiTech: "Martin",
     service: "complete", detail: "complete", protection: "complete",
-    rockGuard: { status: "complete", scheduledAt: at(-1, 14) },
+    sublet: { type: "Paint Protection Film (3M)", status: "complete", scheduledAt: at(-1, 14) },
   },
   {
     id: "demo-2", scheduledAt: at(0, 12), customer: "Smith", unit: "2026 Rockwood 2608BS",
@@ -36,7 +36,7 @@ export const mockDemos: DemoRecord[] = [
     id: "demo-5", scheduledAt: at(1, 9), customer: "Brown", unit: "2026 Reflection 303RLS",
     stockNumber: "184408", vinLast6: "E45611", demoTech: "Mike", pdiTech: "Alex",
     service: "complete", detail: "in-progress", protection: "in-progress",
-    rockGuard: { status: "scheduled", scheduledAt: at(0, 15) },
+    sublet: { type: "Rock Guard", status: "scheduled", scheduledAt: at(0, 15) },
   },
   {
     id: "demo-6", scheduledAt: at(1, 11, 30), customer: "Wilson", unit: "2026 Rockwood 2906BS",
@@ -58,7 +58,7 @@ export const mockDemos: DemoRecord[] = [
     id: "demo-9", scheduledAt: at(2, 9, 30), customer: "Nguyen", unit: "2026 Salem 27RK",
     stockNumber: "186112", vinLast6: "J31904", demoTech: "Chris", pdiTech: "Sam",
     service: "not-started", detail: "not-started", protection: "not-started",
-    rockGuard: { status: "required" },
+    sublet: { type: "Floor Repair", status: "required" },
   },
   {
     id: "demo-10", scheduledAt: at(2, 11), customer: "Anderson", unit: "2026 Montana 3121RL",
