@@ -21,9 +21,11 @@ function workLabel(status: WorkStatus) {
 
 function overallStatus(demo: DemoRecord): OverallStatus {
   const required = [demo.service, demo.detail, demo.protection].filter((s) => s !== "na");
-  if (required.every((s) => s === "complete")) return "ready";
-  if (demo.blocker) return "at-risk";
-  if (required.some((s) => s === "in-progress" || s === "complete")) return "in-progress";
+  const rockGuardIncomplete = demo.rockGuard && demo.rockGuard.status !== "complete";
+
+  if (required.every((s) => s === "complete") && !rockGuardIncomplete) return "ready";
+  if (demo.blocker || demo.rockGuard?.status === "required") return "at-risk";
+  if (rockGuardIncomplete || required.some((s) => s === "in-progress" || s === "complete")) return "in-progress";
   return "scheduled";
 }
 
@@ -54,6 +56,12 @@ function formatTime(date: Date) {
     minute: "2-digit",
     hour12: true,
   });
+}
+
+function formatRockGuardDate(date: Date) {
+  const day = date.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase();
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
+  return `${day} · ${time}`;
 }
 
 function formatDay(date: Date) {
@@ -127,7 +135,23 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
       <div>{demo.pdiTech}</div>
       <div className="work-cell" title={demo.service}>{workLabel(demo.service)}</div>
       <div className="work-cell" title={demo.detail}>{workLabel(demo.detail)}</div>
-      <div className="work-cell" title={demo.protection}>{workLabel(demo.protection)}</div>
+      <div className="protection-cell">
+        <span className="work-cell" title={demo.protection}>{workLabel(demo.protection)}</span>
+        {demo.rockGuard && (
+          <span className={`rock-guard rock-guard--${demo.rockGuard.status}`}>
+            <strong>
+              {demo.rockGuard.status === "required"
+                ? "RG REQUIRED"
+                : demo.rockGuard.status === "scheduled"
+                  ? "RG SCHEDULED"
+                  : "RG COMPLETE"}
+            </strong>
+            {demo.rockGuard.status === "required"
+              ? <small>NOT SCHEDULED</small>
+              : demo.rockGuard.scheduledAt && <small>{formatRockGuardDate(demo.rockGuard.scheduledAt)}</small>}
+          </span>
+        )}
+      </div>
       <div className={`status-chip status-chip--${status}`}>{statusText(status)}</div>
       {demo.blocker && <div className="blocker">{demo.blocker}</div>}
     </div>
@@ -207,7 +231,7 @@ export function BoardPage() {
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
-            <span>PDI Tech</span><span>Svc</span><span>Detail</span><span>Protect.</span><span>Status</span>
+            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Status</span>
           </div>
 
           <div className="weekly-rows">
