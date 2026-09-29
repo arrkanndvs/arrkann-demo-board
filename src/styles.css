@@ -68,7 +68,7 @@ button, input, select { font: inherit; }
 .board-body {
   height: calc(100vh - 78px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 230px;
+  grid-template-columns: minmax(0, 1fr) 220px;
   gap: 10px;
   padding: 10px;
 }
@@ -85,7 +85,7 @@ button, input, select { font: inherit; }
 
 .board-grid, .demo-row {
   display: grid;
-  grid-template-columns: 78px minmax(220px, 1.7fr) 92px 78px 78px 44px 48px 54px 94px;
+  grid-template-columns: 82px minmax(300px, 2fr) 108px 82px 82px 46px 52px 58px 98px;
   gap: 6px;
   align-items: center;
 }
@@ -122,7 +122,7 @@ button, input, select { font: inherit; }
 
 .demo-row {
   position: relative;
-  min-height: 35px;
+  min-height: 39px;
   padding: 3px 8px;
   border-bottom: 1px solid #e5ebea;
   border-left: 5px solid transparent;
@@ -165,8 +165,8 @@ button, input, select { font: inherit; }
   line-height: 1;
   gap: 2px;
 }
-.stock-cell strong { font-size: 11px; }
-.stock-cell small { color: var(--muted); font-size: 8.5px; }
+.stock-cell strong { font-size: 14px; font-weight: 900; }
+.stock-cell small { color: var(--muted); font-size: 9.5px; }
 
 .work-cell {
   font-size: 17px;
