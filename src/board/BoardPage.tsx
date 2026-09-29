@@ -7,11 +7,13 @@ const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
 
 const morningHuddle = {
+  workDaysInMonth: 21,
+  workDaysRemaining: 2,
+  scheduledTechs: 5.5,
+  averageBillingRate: 145,
   service: {
     actualGp: 75033,
     budgetGp: 88963,
-    hoursRequired: 96,
-    hoursPerTechDay: 8.7,
   },
   parts: {
     actualGp: 24561,
@@ -221,6 +223,13 @@ export function BoardPage() {
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
   const servicePercent = budgetPercent(morningHuddle.service.actualGp, morningHuddle.service.budgetGp);
   const serviceRemaining = Math.max(0, morningHuddle.service.budgetGp - morningHuddle.service.actualGp);
+  const serviceHoursRequired = morningHuddle.averageBillingRate > 0
+    ? serviceRemaining / morningHuddle.averageBillingRate
+    : 0;
+  const remainingTechDays = morningHuddle.workDaysRemaining * morningHuddle.scheduledTechs;
+  const serviceHoursPerTechDay = remainingTechDays > 0
+    ? serviceHoursRequired / remainingTechDays
+    : 0;
   const partsPercent = budgetPercent(morningHuddle.parts.actualGp, morningHuddle.parts.budgetGp);
   const partsDifference = morningHuddle.parts.actualGp - morningHuddle.parts.budgetGp;
 
@@ -350,9 +359,14 @@ export function BoardPage() {
                 <span><small>REMAINING</small><strong>{formatCurrency(serviceRemaining)}</strong></span>
               </div>
               <div className="hours-target">
-                <strong>{morningHuddle.service.hoursPerTechDay.toFixed(1)}</strong>
+                <strong>{serviceHoursPerTechDay.toFixed(1)}</strong>
                 <span>HRS / TECH / DAY</span>
-                <small>{morningHuddle.service.hoursRequired} collectable hrs remaining</small>
+                <small>{Math.round(serviceHoursRequired)} collectable hrs remaining</small>
+              </div>
+              <div className="huddle-input-summary">
+                <span>{morningHuddle.workDaysRemaining} workdays left</span>
+                <span>{morningHuddle.scheduledTechs} techs</span>
+                <span>${morningHuddle.averageBillingRate}/hr</span>
               </div>
             </div>
 
