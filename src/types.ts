@@ -1,5 +1,6 @@
 export type WorkStatus = "not-started" | "in-progress" | "complete" | "na";
 export type OverallStatus = "scheduled" | "in-progress" | "ready" | "at-risk";
+export type DemoStage = "unscheduled" | "queued" | "in-pdi" | "ready-detail" | "complete";
 export type SubletStatus = "required" | "scheduled" | "complete";
 
 export interface SubletWork {
@@ -17,6 +18,7 @@ export interface DemoRecord {
   vinLast6: string;
   demoTech: string;
   pdiTech: string;
+  stage: DemoStage;
   service: WorkStatus;
   detail: WorkStatus;
   protection: WorkStatus;
