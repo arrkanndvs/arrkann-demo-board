@@ -135,20 +135,18 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
       <div>{demo.pdiTech}</div>
       <div className="work-cell" title={demo.service}>{workLabel(demo.service)}</div>
       <div className="work-cell" title={demo.detail}>{workLabel(demo.detail)}</div>
-      <div className="protection-cell">
-        <span className="work-cell" title={demo.protection}>{workLabel(demo.protection)}</span>
+      <div className="work-cell" title={demo.protection}>{workLabel(demo.protection)}</div>
+      <div className="rock-guard-cell">
         {demo.rockGuard && (
           <span className={`rock-guard rock-guard--${demo.rockGuard.status}`}>
             <strong>
               {demo.rockGuard.status === "required"
-                ? "RG REQUIRED"
+                ? "NOT SCHEDULED"
                 : demo.rockGuard.status === "scheduled"
-                  ? "RG SCHEDULED"
-                  : "RG COMPLETE"}
+                  ? "SCHEDULED"
+                  : "COMPLETE"}
             </strong>
-            {demo.rockGuard.status === "required"
-              ? <small>NOT SCHEDULED</small>
-              : demo.rockGuard.scheduledAt && <small>{formatRockGuardDate(demo.rockGuard.scheduledAt)}</small>}
+            {demo.rockGuard.scheduledAt && <small>{formatRockGuardDate(demo.rockGuard.scheduledAt)}</small>}
           </span>
         )}
       </div>
@@ -231,7 +229,7 @@ export function BoardPage() {
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
-            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Status</span>
+            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>Protection</span><span>Rock Guard</span><span>Status</span>
           </div>
 
           <div className="weekly-rows">
