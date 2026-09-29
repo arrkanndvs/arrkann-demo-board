@@ -104,7 +104,7 @@ button, input, select { font: inherit; }
 
 .board-grid, .demo-row {
   display: grid;
-  grid-template-columns: 72px minmax(250px, 420px) 92px 64px 64px 36px 42px 54px 100px minmax(112px, 1fr);
+  grid-template-columns: 70px minmax(250px, 350px) 90px 62px 62px 34px 40px 46px 110px minmax(120px, 1fr);
   gap: 4px;
   align-items: center;
 }
@@ -118,6 +118,17 @@ button, input, select { font: inherit; }
   text-transform: uppercase;
   font-weight: 800;
   letter-spacing: .04em;
+}
+.board-grid--header span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-grid--header span:nth-child(6),
+.board-grid--header span:nth-child(7),
+.board-grid--header span:nth-child(8) {
+  text-align: center;
 }
 
 .weekly-rows { min-height: 0; }
@@ -538,7 +549,7 @@ button, input, select { font: inherit; }
 @media (max-width: 1150px) {
   .board-body { grid-template-columns: minmax(0, 1fr) 220px; }
   .board-grid, .demo-row {
-    grid-template-columns: 66px minmax(180px, 300px) 76px 56px 56px 32px 36px 46px 82px minmax(96px, 1fr);
+    grid-template-columns: 64px minmax(180px, 255px) 74px 54px 54px 30px 34px 40px 92px minmax(104px, 1fr);
     gap: 3px;
     font-size: 10px;
   }
