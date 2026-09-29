@@ -154,24 +154,24 @@ button, input, select { font: inherit; }
 .demo-row--scheduled { border-left-color: var(--scheduled); }
 
 .demo-row-tone--complete {
-  background: #e8f5ec;
-  border-left-color: #3f9b63;
+  background: #cfead6;
+  border-left-color: #2f8a54;
 }
 .demo-row-tone--ready-detail {
-  background: #e8f2fb;
-  border-left-color: #5c98c3;
+  background: #d2e8f8;
+  border-left-color: #4b8fbd;
 }
 .demo-row-tone--risk {
-  background: #fde9e7;
+  background: #f7d1cd;
   border-left-color: var(--risk);
 }
 .demo-row-tone--sublet-unscheduled {
-  background: #f8e7f2;
-  border-left-color: #b85c96;
+  background: #efc9e0;
+  border-left-color: #b24f91;
 }
 .demo-row-tone--sublet-scheduled {
-  background: #fff0dc;
-  border-left-color: #d68a2d;
+  background: #ffd9a8;
+  border-left-color: #d17b18;
 }
 .demo-row-tone--neutral {
   background: #ffffff;
@@ -247,10 +247,13 @@ button, input, select { font: inherit; }
   font-size: 7.8px;
   font-weight: 800;
 }
-.sublet--required strong,
-.sublet--required small { color: var(--risk); }
-.sublet--scheduled strong { color: var(--night-sky); }
-.sublet--complete strong { color: var(--ready); }
+.sublet--required .sublet-type,
+.sublet--required .sublet-status,
+.sublet--required small { color: #922d70; }
+.sublet--scheduled .sublet-type,
+.sublet--scheduled .sublet-status { color: #8a5311; }
+.sublet--complete .sublet-type,
+.sublet--complete .sublet-status { color: var(--ready); }
 
 .status-chip {
   justify-self: start;
