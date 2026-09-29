@@ -33,6 +33,26 @@ Sidebar:
   - Parts percent to budget
 - larger announcements area
 
+### Morning Huddle calculation
+Monthly setup values:
+- Service GP budget
+- Parts GP budget
+- total workdays in month
+- scheduled technician count (may be fractional, e.g. 5.5)
+- average billing rate / collectable-hour conversion
+
+Daily update:
+- reduce workdays remaining by one as the month progresses
+- enter actual Service GP
+- enter actual Parts GP
+
+Calculated values:
+- Service GP remaining = Service GP budget - actual Service GP
+- collectable hours required = Service GP remaining / average billing rate
+- remaining technician-days = workdays remaining × scheduled technician count
+- hours required per tech per day = collectable hours required / remaining technician-days
+- Parts remaining/ahead and percent to budget are calculated from actual GP vs budget
+
 ## Staff workflow
 V1 staff functions:
 - add demo
