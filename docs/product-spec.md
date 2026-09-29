@@ -18,7 +18,7 @@ Visible fields:
 - Detail status
 - Protection status
 - Sublet type, status, and scheduled date/time when required
-- Overall readiness
+- Workflow stage
 
 Sidebar:
 - demos today
@@ -38,12 +38,15 @@ V1 staff functions:
 - add short blocker note
 - manage announcements
 
-## Status and row-color logic
-Current display states:
-- Scheduled
-- In Progress
-- Ready
-- At Risk
+## Workflow stage and row-color logic
+Primary workflow stages:
+- Unscheduled
+- Next: [PDI Tech]
+- PDI: [PDI Tech]
+- Ready for Detail
+- Complete
+
+Readiness/risk is calculated separately from the workflow stage and is used for row color and sidebar KPIs.
 
 Row color communicates the most important operational state using this precedence:
 1. At Risk: light red
@@ -56,9 +59,9 @@ Row color communicates the most important operational state using this precedenc
 Red overrides every other incomplete state. Sublet is hidden when not required. Staff enter a free-text sublet type (for example Rock Guard, Floor Repair, or Paint Protection Film (3M)). A required sublet must be complete before the unit can be Ready.
 
 The final time-based At Risk thresholds will be configurable. Current concept:
-- Ready: all required work complete
+- Ready: all required work, cleaning, protection, and required sublets complete
 - At Risk: explicit blocker today; future time-based rules to follow
-- In Progress: work has started but is not complete
+- In Progress: required work remains underway
 - Scheduled: future work not started
 
 ## Privacy
