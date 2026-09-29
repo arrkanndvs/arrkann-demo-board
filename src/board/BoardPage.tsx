@@ -24,9 +24,20 @@ function overallStatus(demo: DemoRecord): OverallStatus {
   const rockGuardIncomplete = demo.rockGuard && demo.rockGuard.status !== "complete";
 
   if (required.every((s) => s === "complete") && !rockGuardIncomplete) return "ready";
-  if (demo.blocker || demo.rockGuard?.status === "required") return "at-risk";
+  if (demo.blocker) return "at-risk";
   if (rockGuardIncomplete || required.some((s) => s === "in-progress" || s === "complete")) return "in-progress";
   return "scheduled";
+}
+
+function rowTone(demo: DemoRecord) {
+  const status = overallStatus(demo);
+
+  if (status === "at-risk") return "risk";
+  if (status === "ready") return "complete";
+  if (demo.rockGuard?.status === "required") return "rock-guard-unscheduled";
+  if (demo.rockGuard?.status === "scheduled") return "rock-guard-scheduled";
+  if (demo.service === "complete") return "ready-detail";
+  return "neutral";
 }
 
 function statusText(status: OverallStatus) {
@@ -119,9 +130,10 @@ function paginateGroups(groups: DemoGroup[]) {
 
 function DemoRow({ demo }: { demo: DemoRecord }) {
   const status = overallStatus(demo);
+  const tone = rowTone(demo);
 
   return (
-    <div className={`demo-row demo-row--${status}`}>
+    <div className={`demo-row demo-row--${status} demo-row-tone--${tone}`}>
       <div className="time-cell">{formatTime(demo.scheduledAt)}</div>
       <div className="unit-cell">
         <strong>{demo.customer}</strong>
