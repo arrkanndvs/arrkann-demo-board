@@ -143,3 +143,7 @@ Landscape column spacing is responsive. Extra horizontal space is weighted towar
 
 ## Portrait column spacing
 Portrait column spacing is responsive across common display widths. The full operational grid remains visible, with extra width weighted toward Unit / Stock / VIN and Customer. Wider portrait displays increase spacing and type slightly; narrower portrait displays tighten non-critical columns first while preserving the complete status and stage structure.
+
+
+## Huddle landscape responsiveness
+In landscape mode, the Parts KPI card uses a compact three-column metric row so Gross Profit, GP Budget, and Ahead/Remaining are always visible. The right-side vertical split gives Parts slightly more room than Team Notes, and both cards tighten responsively on narrower landscape displays.
