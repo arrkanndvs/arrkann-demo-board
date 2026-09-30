@@ -1585,3 +1585,147 @@ button, input, select { font: inherit; }
     font-size: 14px;
   }
 }
+
+
+/* Recognition cycle page */
+.page-recognition {
+  color: #ffe7a2 !important;
+}
+
+.page-dot--recognition {
+  border: 1px solid #c79c2d;
+  background: #fdd26e;
+}
+
+.recognition-page {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 2px solid #e1b84f;
+  border-top: 9px solid var(--wheat-field);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(253,210,110,.30), transparent 38%),
+    linear-gradient(145deg, #fffdf7 0%, #f7fbfa 100%);
+  box-shadow: 0 10px 28px rgba(14,53,59,.10);
+}
+
+.recognition-page__content {
+  width: min(1280px, 90%);
+  margin: auto;
+  padding: clamp(28px, 5vh, 64px) clamp(24px, 5vw, 72px);
+  text-align: center;
+}
+
+.recognition-page__eyebrow {
+  display: inline-block;
+  margin-bottom: 18px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--night-sky);
+  color: white;
+  font-size: clamp(11px, 1vw, 16px);
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.recognition-page h2 {
+  margin: 0;
+  color: var(--night-sky);
+  font-size: clamp(48px, 6vw, 96px);
+  font-weight: 900;
+  line-height: .98;
+  letter-spacing: -.025em;
+}
+
+.recognition-page__rich-text {
+  max-width: 1100px;
+  margin: clamp(24px, 4vh, 46px) auto 0;
+  color: #29454a;
+  font-size: clamp(24px, 2.4vw, 42px);
+  font-weight: 600;
+  line-height: 1.28;
+}
+
+.recognition-page__rich-text p {
+  margin: .45em 0;
+}
+
+.recognition-page__rich-text strong,
+.recognition-page__rich-text b {
+  color: var(--night-sky);
+  font-weight: 900;
+}
+
+.recognition-page__rich-text em,
+.recognition-page__rich-text i {
+  color: #725600;
+}
+
+.recognition-page__rich-text ul,
+.recognition-page__rich-text ol {
+  display: inline-block;
+  margin: .5em auto;
+  padding-left: 1.3em;
+  text-align: left;
+}
+
+.recognition-page__rich-text blockquote {
+  margin: .7em auto 0;
+  padding: .55em .8em;
+  max-width: 960px;
+  border-left: 7px solid var(--wheat-field);
+  background: rgba(253,210,110,.16);
+  color: #324b4f;
+  font-style: italic;
+  text-align: left;
+}
+
+.recognition-page__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 14px;
+  border-top: 1px solid #dfE7e5;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .035em;
+}
+
+.board-shell--portrait .recognition-page__content {
+  width: min(92%, 1050px);
+}
+
+.board-shell--portrait .recognition-page h2 {
+  font-size: clamp(52px, 7vw, 108px);
+}
+
+.board-shell--portrait .recognition-page__rich-text {
+  font-size: clamp(26px, 3vw, 46px);
+}
+
+@media (max-width: 850px) {
+  .recognition-page {
+    min-height: 640px;
+  }
+
+  .recognition-page__content {
+    width: 94%;
+    padding: 28px 18px;
+  }
+
+  .recognition-page h2 {
+    font-size: clamp(42px, 10vw, 66px);
+  }
+
+  .recognition-page__rich-text {
+    font-size: clamp(21px, 5vw, 30px);
+  }
+}
