@@ -19,8 +19,8 @@ export const mockDemos: DemoRecord[] = [
   {
     id: "demo-2", scheduledAt: at(0, 12), customer: "Smith", unit: "2026 Rockwood 2608BS",
     stockNumber: "184922", vinLast6: "B77410", demoTech: "Mike", pdiTech: "Alex",
-    stage: "in-pdi",
-    service: "in-progress", detail: "complete", protection: "complete",
+    stage: "in-detail",
+    service: "complete", detail: "in-progress", protection: "complete",
   },
   {
     id: "demo-3", scheduledAt: at(0, 14, 30), customer: "Jones", unit: "2026 Cougar 29RLI",
