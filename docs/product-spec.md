@@ -147,3 +147,18 @@ Portrait column spacing is responsive across common display widths. The full ope
 
 ## Huddle landscape responsiveness
 In landscape mode, the Parts KPI card uses a compact three-column metric row so Gross Profit, GP Budget, and Ahead/Remaining are always visible. The right-side vertical split gives Parts slightly more room than Team Notes, and both cards tighten responsively on narrower landscape displays.
+
+
+## Recognition cycle
+Recognition is an optional dated display slide in the Demo Board rotation. Each recognition item has:
+- start date
+- end date
+- optional label
+- headline
+- rich-text body
+
+The date range is inclusive. If no recognition item is active for the current date, no recognition slide is inserted and the Demo Board cycles normally. If one or more recognition items are active, they appear after all Demo Board schedule pages and before the cycle returns to page 1.
+
+Multiple active recognition items are shown as separate slides. Rich text supports paragraphs, bold, italics, underline, lists, and block quotes; unsupported markup and attributes are stripped before display.
+
+Example uses include birthdays, work anniversaries, customer-review callouts, and employee recognition. The current implementation uses mock recognition data until the staff editor and Neon persistence are connected.
