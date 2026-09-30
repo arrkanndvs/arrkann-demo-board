@@ -161,8 +161,8 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
       <div className="unit-stock-cell">
         <strong className="unit-name">{demo.unit}</strong>
         <span className="stock-meta">
-          <strong>#{demo.stockNumber}</strong>
-          <small className="vin-last6">{demo.vinLast6}</small>
+          <strong>Stk ${demo.stockNumber}</strong>
+          <small className="vin-last6">VIN# ${demo.vinLast6}</small>
         </span>
       </div>
       <div className="demo-tech-cell">{demo.demoTech}</div>
