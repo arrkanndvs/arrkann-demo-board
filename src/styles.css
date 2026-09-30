@@ -258,9 +258,12 @@ button, input, select { font: inherit; }
 
 .unit-stock-cell {
   min-width: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(92px, auto);
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  padding-right: 16px;
+  border-right: 1px solid rgba(0,72,81,.18);
   overflow: hidden;
 }
 
@@ -276,9 +279,9 @@ button, input, select { font: inherit; }
 }
 
 .stock-meta {
-  flex: 0 0 auto;
+  min-width: 92px;
   display: grid;
-  gap: 2px;
+  gap: 4px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -294,15 +297,16 @@ button, input, select { font: inherit; }
 }
 
 .stock-meta .vin-last6 {
-  color: #29454a;
-  font-size: 13px;
+  color: #173238;
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: .035em;
+  letter-spacing: .045em;
+  line-height: 1.05;
 }
 
 .demo-tech-cell {
-  padding-left: 10px;
-  font-weight: 800;
+  padding-left: 16px;
+  font-weight: 900;
   white-space: nowrap;
 }
 
@@ -311,7 +315,7 @@ button, input, select { font: inherit; }
 }
 
 .board-grid--header span:nth-child(4) {
-  padding-left: 10px;
+  padding-left: 16px;
 }
 
 .unit-cell {
@@ -873,14 +877,14 @@ button, input, select { font: inherit; }
 .board-shell .next-card--board p{max-width:none;font-size:10px}
 .board-shell .next-card--board .stage-chip{margin-left:0;font-size:8.5px;padding:5px 8px}
 .board-shell .schedule-card{grid-column:1;grid-row:2}
-.board-shell .board-grid,.board-shell .demo-row{grid-template-columns:72px minmax(150px,.82fr) minmax(300px,1.78fr) 86px 72px 42px 48px 54px 126px minmax(130px,.9fr);gap:5px}
+.board-shell .board-grid,.board-shell .demo-row{grid-template-columns:72px minmax(150px,.80fr) minmax(320px,1.82fr) 100px 72px 42px 48px 54px 126px minmax(130px,.9fr);gap:5px}
 
 .board-shell--portrait .board-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
 .board-shell--portrait .next-card--board{grid-column:1;grid-row:1;grid-template-columns:340px minmax(0,1fr);padding:10px 16px;border:2px solid #e1b84f!important;border-left:8px solid var(--wheat-field)!important;background:#fff8dc!important;box-shadow:0 8px 22px rgba(14,53,59,.12)!important}
 .board-shell--portrait .next-card--board .next-card__top strong{font-size:26px}
 .board-shell--portrait .next-card--board h3{font-size:19px}
 .board-shell--portrait .schedule-card{grid-column:1;grid-row:2}
-.board-shell--portrait .board-grid--header,.board-shell--portrait .demo-row{grid-template-columns:70px minmax(145px,.78fr) minmax(285px,1.82fr) 82px 66px 38px 44px 50px 118px minmax(122px,.9fr);gap:4px}
+.board-shell--portrait .board-grid--header,.board-shell--portrait .demo-row{grid-template-columns:70px minmax(145px,.76fr) minmax(305px,1.88fr) 96px 66px 38px 44px 50px 118px minmax(122px,.9fr);gap:4px}
 
 .huddle-screen{height:100vh;overflow:hidden;background:linear-gradient(135deg,rgba(253,210,110,.10),transparent 30%),#eef2f1}
 .huddle-screen__body{height:calc(100vh - 78px);display:grid;grid-template-columns:minmax(0,1.4fr) minmax(330px,.8fr);grid-template-rows:1fr 1fr;gap:12px;padding:12px}
@@ -968,12 +972,22 @@ button, input, select { font: inherit; }
 }
 
 .board-shell--portrait .stock-meta .vin-last6 {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 900;
 }
 
+.board-shell--portrait .unit-stock-cell {
+  grid-template-columns: minmax(0, 1fr) minmax(102px, auto);
+  gap: 18px;
+  padding-right: 18px;
+}
+
+.board-shell--portrait .stock-meta {
+  min-width: 102px;
+}
+
 .board-shell--portrait .demo-tech-cell {
-  padding-left: 12px;
+  padding-left: 18px;
 }
 
 .board-shell--portrait .work-cell {
