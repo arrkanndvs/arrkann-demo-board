@@ -119,3 +119,7 @@ VIN last 6 is displayed without a prefix, in bold high-contrast type. The Unit /
 
 ## Unit identification layout
 Year/make/model is the first line of the Unit / Stock / VIN column. Stock number and VIN are placed directly beneath it on the second line. A divider and extra spacing separate this block from Demo Tech so the technician assignment reads as a distinct column.
+
+
+## Simultaneous demos
+If two or more demos share the same next scheduled date and time, the Next Demo banner displays every demo in that time slot rather than selecting only the first record. The shared date/time is shown once and each customer/unit keeps its own workflow stage badge.
