@@ -593,3 +593,57 @@ button, input, select { font: inherit; }
   .staff-table { overflow-x: auto; }
   .staff-row { min-width: 900px; }
 }
+
+
+/* Optional portrait-oriented TV layout. It can be forced with /board?layout=portrait
+   even when previewing on a landscape monitor. */
+.board-shell--portrait .board-body {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.board-shell--portrait .schedule-card {
+  height: 100%;
+}
+
+.board-shell--portrait .side-panel {
+  height: auto;
+  grid-template-columns: .85fr 1.45fr 1fr;
+  grid-template-rows: 1fr;
+  align-items: stretch;
+}
+
+.board-shell--portrait .side-panel > section {
+  height: 100%;
+}
+
+.board-shell--portrait .next-card {
+  display: grid;
+  align-content: center;
+}
+
+.board-shell--portrait .huddle-card {
+  min-width: 0;
+}
+
+.board-shell--portrait .announcement-card {
+  min-height: 0;
+}
+
+.board-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.board-link--secondary {
+  background: white;
+  color: var(--night-sky);
+  border: 1px solid #b9cdca;
+}
+
+@media (max-width: 850px) {
+  .board-shell--portrait .side-panel {
+    grid-template-columns: 1fr;
+  }
+}
