@@ -1,123 +1,123 @@
 # Database Design — Multi-Dealership Foundation
 
 ## Goal
-Build the initial Calgary East implementation so the same application and database can later serve most or all ArrKann dealerships without requiring a tenancy redesign.
+Build the Calgary East pilot on the same foundation that can later support most or all ArrKann dealerships without a tenancy redesign.
 
-## Core rule
-Dealership is a first-class entity. Operational records are never identified only by a store-name string.
+## Core principle
+Dealership is a first-class entity. Demo records and KPI periods are owned by a dealership. Notices have an audience, which may be one dealership, a selected group of dealerships, or ArrKann corporate.
+
+The browser must not download all stores' operational data and hide unauthorized rows. The secure API will resolve the current dealership/user context and apply dealership filters server-side.
+
+## Tables
+
+### app_users
+Application identity mapped to an authentication provider by `auth_user_id`. A user has a global role of `user`, `corporate`, or `admin`.
 
 ### dealerships
-Suggested fields:
-- id — UUID primary key
-- code — short stable unique code, e.g. ACE
-- name — display name, e.g. Calgary East
-- timezone — IANA timezone, e.g. America/Edmonton
-- is_active — boolean
-- created_at
-- updated_at
+Stable dealership identity:
+- UUID primary key
+- stable uppercase code, e.g. `ACE`
+- display name
+- IANA timezone
+- active flag
 
-The app/display will have a current dealership context. Calgary East should initially resolve to its dealership row rather than being hard-coded throughout the application.
+Calgary East is seeded as `ACE`. Store names may change without changing historical foreign keys.
 
-## Demo records
-Every demo belongs to exactly one dealership.
+### dealership_settings
+One settings row per dealership. Initial settings cover display orientation, board rotation timing, Notice display timing, and feature enablement.
+
+### user_dealership_access
+Many-to-many user/store access with `viewer`, `editor`, or `manager` access roles. This supports employees who only access one store, multi-store managers, and corporate users.
+
+### employees + employee_dealership_assignments
+Employees are not hard-coded text labels. An employee can move between dealerships over time.
+
+Demo records reference employee IDs where possible and also preserve technician name snapshots so historical demos remain readable after a rename or transfer.
+
+### display_devices
+A display device belongs to one dealership. This allows a future TV/display to be registered to a store instead of trusting a manually typed store parameter. Device credentials, when introduced, should be stored only as hashes.
 
 ### demo_records
-- id
-- dealership_id — NOT NULL foreign key to dealerships.id
-- scheduled_at
-- customer
-- unit
-- stock_number
-- vin_last6
-- demo_tech
-- pdi_tech
-- workflow/status fields
+Every Demo record has a required `dealership_id`.
+
+Times are stored as `timestamptz`; the dealership timezone is used for display. VIN storage remains limited to the last six characters.
+
+Workflow fields cover:
+- stage
+- service
+- clean
+- ProPak
 - blocker
-- created_at
-- updated_at
 
-Primary display rule:
-`WHERE dealership_id = :current_dealership_id`
+Records use archive metadata rather than hard deletion.
 
-## KPI records
-Every KPI dataset belongs to exactly one dealership and a reporting period.
+### demo_sublets
+Sublets are normalized as child rows so a demo can eventually have more than one sublet without redesigning the Demo table.
 
-### kpi_records
-- id
-- dealership_id — NOT NULL foreign key
-- period_start
-- period_end
-- service_gp_actual
-- service_gp_budget
-- parts_gp_actual
-- parts_gp_budget
-- workdays_remaining
-- scheduled_techs
-- average_billing_rate
-- shop_efficiency_percent
-- created_at
-- updated_at
+### kpi_periods
+Every KPI period belongs to exactly one dealership and stores:
+- period start/end
+- Service GP actual/budget
+- Parts GP actual/budget
+- workdays
+- scheduled techs
+- average billing rate
+- average shop efficiency
+- draft/published/archived status
 
-The schema can be normalized further if KPI requirements grow, but dealership ownership should remain on the parent KPI record.
-
-Primary display rule:
-`WHERE dealership_id = :current_dealership_id`
-
-## Notices
-Notices support both local and corporate communication without duplicating corporate content across dealerships.
+Active KPI periods are unique by dealership + period range, while historical periods remain available.
 
 ### notices
-- id
-- audience_scope — 'dealership' or 'corporate'
-- dealership_id — nullable foreign key
-- start_date
-- end_date
+A Notice has one of three audience scopes:
+- `dealership`: exactly one dealership
+- `selected`: a selected list of dealerships
+- `corporate`: every active ArrKann dealership
+
+Common Notice fields:
+- start/end dates
 - label
-- title
-- rich_text_html
-- is_active
-- created_at
-- updated_at
+- headline
+- sanitized rich-text HTML
+- priority
+- optional per-Notice display duration
+- active/archive/audit fields
 
-Integrity rule:
-- audience_scope = 'dealership' => dealership_id IS NOT NULL
-- audience_scope = 'corporate' => dealership_id IS NULL
+Corporate Notices are stored once; they are not copied into every store.
 
-Active notice query for a dealership:
-```sql
-WHERE is_active = true
-  AND :today BETWEEN start_date AND end_date
-  AND (
-    audience_scope = 'corporate'
-    OR dealership_id = :current_dealership_id
-  )
-```
+### notice_dealership_targets
+Join table used only when a Notice is targeted to a selected group of dealerships. This gives us future flexibility such as Alberta-only or Calgary East + Edmonton without another schema change.
 
-This means an ArrKann corporate notice is stored once and automatically appears at every dealership.
+## Notice display rule
+For a dealership, the API should return active Notices whose date range contains the dealership's current local date and where one of these is true:
 
-## Users and access
-Even if the first version uses a simple local/store setup, authentication should not assume one permanent store per user.
+1. `audience_scope = 'corporate'`
+2. `audience_scope = 'dealership'` and `dealership_id = current dealership`
+3. `audience_scope = 'selected'` and the current dealership exists in `notice_dealership_targets`
 
-Recommended future structure:
-- users
-- user_dealership_access(user_id, dealership_id, role)
+## Audit/history
+Operational tables include `created_at`, `updated_at`, creator/updater where applicable, plus archive metadata for records that should no longer appear operationally.
 
-This supports:
-- dealership staff who only see their own store
-- managers responsible for multiple stores
-- corporate users who can manage corporate Notices or view multiple dealerships
+`updated_at` is maintained by database triggers rather than relying on every client to update it correctly.
 
-## API/data isolation
-The browser should never decide tenancy only by hiding rows after downloading everything.
+## Security model
+Future API rules:
+- Demo/KPI reads and writes are filtered by dealership access.
+- Store users cannot create or edit records for another dealership.
+- Corporate Notice creation requires a corporate/admin permission.
+- Display devices only receive data for their assigned dealership, plus corporate/selected Notices that target them.
+- Rich-text Notices are sanitized server-side even though the TV client also sanitizes before rendering.
+- Neon credentials remain server-side; the React browser never connects directly to Neon.
 
-The secure API should resolve the current dealership and filter database queries server-side. Demo and KPI writes must also validate that the user has access to the target dealership.
+## Performance
+Initial indexes are included for:
+- dealership + scheduled Demo time
+- dealership + Demo stage
+- dealership + KPI period
+- active Notice date/scope/priority
+- Notice target dealership
+- employee dealership assignments
+- user dealership access
+- display devices by dealership
 
-Corporate Notice creation should require an appropriate corporate-level permission once authentication/roles are introduced.
-
-## Display behavior
-For Calgary East:
-- Board = Calgary East demos only
-- KPIs = Calgary East KPI record(s) only
-- Notices = Calgary East Notices + active corporate ArrKann Notices
-
-For Edmonton, Red Deer, Medicine Hat, Grande Prairie, etc., the same application should work by changing dealership context, not by deploying dealership-specific code.
+## Migration strategy
+The canonical schema is versioned in `db/migrations`. Development is migrated first. Production will only receive a migration after the development schema and API behavior have been validated.
