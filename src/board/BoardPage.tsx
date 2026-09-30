@@ -151,13 +151,15 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
   return (
     <div className={`demo-row demo-row--${status} demo-row-tone--${tone}`}>
       <div className="time-cell">{formatTime(demo.scheduledAt)}</div>
-      <div className="unit-cell">
+      <div className="customer-cell">
         <strong>{demo.customer}</strong>
-        <span>{demo.unit}</span>
       </div>
-      <div className="stock-cell">
-        <strong>#{demo.stockNumber}</strong>
-        <small>•••{demo.vinLast6}</small>
+      <div className="unit-stock-cell">
+        <strong className="unit-name">{demo.unit}</strong>
+        <span className="stock-meta">
+          <strong>#{demo.stockNumber}</strong>
+          <small>•••{demo.vinLast6}</small>
+        </span>
       </div>
       <div>{demo.demoTech}</div>
       <div>{demo.pdiTech}</div>
@@ -325,7 +327,7 @@ export function BoardPage() {
 
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
-            <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
+            <span>Time</span><span>Customer</span><span>Unit / Stock / VIN</span><span>Demo Tech</span>
             <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>ProPak</span><span>Sublet</span><span>Stage</span>
           </div>
 
