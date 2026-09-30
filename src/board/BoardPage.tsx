@@ -317,10 +317,10 @@ export function BoardPage() {
               {nextDemos.length > 1 && <small>{nextDemos.length} AT THIS TIME</small>}
             </div>
             <div className="next-card__when">
-              <span className="next-card__date">
-                <strong>{formatNextDemoDay(nextDemo.scheduledAt)}</strong>
-                <small>{formatNextDemoCalendarDate(nextDemo.scheduledAt)}</small>
-              </span>
+              <div className="next-card__date-block">
+                <strong className="next-card__day">{formatNextDemoDay(nextDemo.scheduledAt)}</strong>
+                <span className="next-card__calendar-date">{formatNextDemoCalendarDate(nextDemo.scheduledAt)}</span>
+              </div>
               <strong className="next-card__time">{formatTime(nextDemo.scheduledAt)}</strong>
             </div>
             <div className="next-card__demos">
