@@ -376,7 +376,7 @@ export function BoardPage() {
                 : <span>{upcoming.length} UPCOMING DEMOS</span>}
             {!isNoticeSlide && upcomingRisk > 0 && <span className="page-risk">● {upcomingRisk} AT RISK</span>}
             {!isNoticeSlide && activeNotices.length > 0 && (
-              <span className="page-notice">★ {activeNotices.length} NOTICE</span>
+              <span className="page-notice">★ {activeNotices.length} {activeNotices.length === 1 ? "NOTICE" : "NOTICES"}</span>
             )}
             <span>1 BOARD · 2 KPIs</span>
           </div>
