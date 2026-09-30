@@ -70,6 +70,7 @@ Primary workflow stages:
 - Next: [PDI Tech]
 - PDI: [PDI Tech]
 - Ready for Detail
+- In Detail
 - Complete
 
 Readiness/risk is calculated separately from the workflow stage and is used for row color and sidebar KPIs.
@@ -79,8 +80,9 @@ Row color communicates the most important operational state using this precedenc
 2. Everything required complete / ready for demo: light green
 3. Sublet required but not scheduled: light magenta
 4. Sublet scheduled but not complete: light orange
-5. PDI/service complete and ready for detail: light blue
-6. Otherwise: neutral white
+5. In Detail: light lavender / purple
+6. PDI/service complete and ready for detail: light blue
+7. Otherwise: neutral white
 
 Red overrides every other incomplete state. Sublet is hidden when not required. Staff enter a free-text sublet type (for example Rock Guard, Floor Repair, or Paint Protection Film (3M)). A required sublet must be complete before the unit can be Ready.
 
