@@ -724,7 +724,7 @@ button, input, select { font: inherit; }
 }
 
 .board-shell--portrait .next-card .stage-chip {
-  margin-left: auto;
+  margin-left: 0;
   font-size: 9px;
   padding: 6px 9px;
 }
