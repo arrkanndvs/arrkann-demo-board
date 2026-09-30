@@ -101,6 +101,6 @@ The TV board supports explicit display layouts:
 - Landscape: /board?layout=landscape
 - Portrait: /board?layout=portrait
 
-Portrait mode places a prominent full-width Next Demo banner above the demo schedule. The schedule remains full-width, with Morning Huddle and Announcements arranged beneath it. The portrait layout can also be previewed on a landscape monitor.
+Portrait mode places a prominent full-width Next Demo banner above the demo schedule. The schedule remains a full 10-column operational board — including Stock/VIN, Demo Tech, PDI Tech, Svc, Clean, ProPak, Sublet, and Stage — rather than collapsing to the mobile card layout. Morning Huddle and Announcements remain beneath it. The portrait layout can also be previewed on a landscape monitor.
 
 A compact Landscape / Portrait toggle is available in the TV board header. Changing it updates the URL so the selected layout can be bookmarked or used directly on the display device.
