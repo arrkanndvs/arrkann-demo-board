@@ -1,0 +1,336 @@
+import http from "node:http";
+import { URL } from "node:url";
+import pg from "pg";
+import sanitizeHtml from "sanitize-html";
+
+const { Pool } = pg;
+
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) {
+  throw new Error("DATABASE_URL is required");
+}
+
+const PORT = Number(process.env.PORT || 10000);
+const DEFAULT_DEALERSHIP_CODE = (process.env.DEFAULT_DEALERSHIP_CODE || "ACE").toUpperCase();
+const allowedOrigins = new Set(
+  (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  max: 5,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+});
+
+const allowedNoticeTags = [
+  "p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "blockquote",
+];
+
+function setCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+
+  const allowed = allowedOrigins.has(origin)
+    || (process.env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin));
+
+  if (!allowed) return false;
+
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  return true;
+}
+
+function sendJson(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+function dealershipCodeFromUrl(url) {
+  const requested = (url.searchParams.get("dealership") || DEFAULT_DEALERSHIP_CODE).toUpperCase();
+  if (!/^[A-Z0-9-]{2,16}$/.test(requested)) {
+    return null;
+  }
+  return requested;
+}
+
+async function loadBootstrap(dealershipCode) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+    await client.query("SET TRANSACTION READ ONLY");
+
+    const dealershipResult = await client.query(
+      `SELECT
+         d.id,
+         d.code,
+         d.name,
+         d.timezone,
+         s.default_layout,
+         s.board_first_page_seconds,
+         s.board_other_page_seconds,
+         s.notice_display_seconds,
+         s.kpis_enabled,
+         s.notices_enabled
+       FROM dealerships d
+       JOIN dealership_settings s ON s.dealership_id = d.id
+       WHERE d.code = $1
+         AND d.is_active = true`,
+      [dealershipCode],
+    );
+
+    if (dealershipResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    const store = dealershipResult.rows[0];
+
+    const [demoResult, kpiResult, noticeResult] = await Promise.all([
+      client.query(
+        `SELECT
+           dr.id,
+           dr.scheduled_at,
+           dr.customer_name,
+           dr.unit_description,
+           dr.stock_number,
+           dr.vin_last6,
+           COALESCE(dt.display_name, dr.demo_tech_name_snapshot, '—') AS demo_tech,
+           COALESCE(pt.display_name, dr.pdi_tech_name_snapshot, '—') AS pdi_tech,
+           dr.stage,
+           dr.service_status,
+           dr.clean_status,
+           dr.propak_status,
+           dr.blocker,
+           sub.id AS sublet_id,
+           sub.sublet_type,
+           sub.status AS sublet_status,
+           sub.scheduled_at AS sublet_scheduled_at
+         FROM demo_records dr
+         LEFT JOIN employees dt ON dt.id = dr.demo_tech_employee_id
+         LEFT JOIN employees pt ON pt.id = dr.pdi_tech_employee_id
+         LEFT JOIN LATERAL (
+           SELECT ds.id, ds.sublet_type, ds.status, ds.scheduled_at
+           FROM demo_sublets ds
+           WHERE ds.demo_id = dr.id
+             AND ds.archived_at IS NULL
+           ORDER BY
+             CASE ds.status WHEN 'required' THEN 1 WHEN 'scheduled' THEN 2 ELSE 3 END,
+             ds.created_at
+           LIMIT 1
+         ) sub ON true
+         WHERE dr.dealership_id = $1
+           AND dr.archived_at IS NULL
+           AND dr.scheduled_at >= (
+             date_trunc('day', current_timestamp AT TIME ZONE $2) AT TIME ZONE $2
+           )
+           AND dr.scheduled_at < (
+             (date_trunc('day', current_timestamp AT TIME ZONE $2) + interval '21 days') AT TIME ZONE $2
+           )
+         ORDER BY dr.scheduled_at, dr.id`,
+        [store.id, store.timezone],
+      ),
+      client.query(
+        `SELECT *
+         FROM kpi_periods
+         WHERE dealership_id = $1
+           AND archived_at IS NULL
+           AND status IN ('published', 'draft')
+         ORDER BY
+           CASE status WHEN 'published' THEN 0 ELSE 1 END,
+           period_end DESC,
+           period_start DESC,
+           updated_at DESC
+         LIMIT 1`,
+        [store.id],
+      ),
+      client.query(
+        `SELECT n.*
+         FROM notices n
+         WHERE n.is_active = true
+           AND n.archived_at IS NULL
+           AND (current_timestamp AT TIME ZONE $2)::date BETWEEN n.start_date AND n.end_date
+           AND (
+             n.audience_scope = 'corporate'
+             OR (n.audience_scope = 'dealership' AND n.dealership_id = $1)
+             OR (
+               n.audience_scope = 'selected'
+               AND EXISTS (
+                 SELECT 1
+                 FROM notice_dealership_targets ndt
+                 WHERE ndt.notice_id = n.id
+                   AND ndt.dealership_id = $1
+               )
+             )
+           )
+         ORDER BY n.priority ASC, n.start_date ASC, n.created_at ASC`,
+        [store.id, store.timezone],
+      ),
+    ]);
+
+    await client.query("COMMIT");
+
+    const demos = demoResult.rows.map((row) => ({
+      id: row.id,
+      scheduledAt: row.scheduled_at,
+      customer: row.customer_name,
+      unit: row.unit_description,
+      stockNumber: row.stock_number,
+      vinLast6: row.vin_last6,
+      demoTech: row.demo_tech,
+      pdiTech: row.pdi_tech,
+      stage: row.stage,
+      service: row.service_status,
+      detail: row.clean_status,
+      protection: row.propak_status,
+      blocker: row.blocker || undefined,
+      sublet: row.sublet_id
+        ? {
+            type: row.sublet_type,
+            status: row.sublet_status,
+            scheduledAt: row.sublet_scheduled_at || undefined,
+          }
+        : undefined,
+    }));
+
+    const notices = noticeResult.rows.map((row) => ({
+      id: row.id,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      label: row.label || undefined,
+      title: row.title,
+      richTextHtml: sanitizeHtml(row.rich_text_html, {
+        allowedTags: allowedNoticeTags,
+        allowedAttributes: {},
+      }),
+      displaySeconds: row.display_seconds || undefined,
+      audienceScope: row.audience_scope,
+    }));
+
+    const kpiRow = kpiResult.rows[0];
+    const kpi = kpiRow
+      ? {
+          id: kpiRow.id,
+          periodStart: kpiRow.period_start,
+          periodEnd: kpiRow.period_end,
+          workDaysInMonth: kpiRow.total_workdays,
+          workDaysRemaining: kpiRow.workdays_remaining,
+          scheduledTechs: Number(kpiRow.scheduled_techs ?? 0),
+          averageBillingRate: Number(kpiRow.average_billing_rate ?? 0),
+          service: {
+            actualGp: Number(kpiRow.service_gp_actual),
+            budgetGp: Number(kpiRow.service_gp_budget),
+          },
+          parts: {
+            actualGp: Number(kpiRow.parts_gp_actual),
+            budgetGp: Number(kpiRow.parts_gp_budget),
+          },
+          shopEfficiency: {
+            percent: Number(kpiRow.shop_efficiency_percent ?? 0),
+          },
+          status: kpiRow.status,
+        }
+      : null;
+
+    return {
+      dealership: {
+        code: store.code,
+        name: store.name,
+        timezone: store.timezone,
+      },
+      settings: {
+        defaultLayout: store.default_layout,
+        boardFirstPageSeconds: store.board_first_page_seconds,
+        boardOtherPageSeconds: store.board_other_page_seconds,
+        noticeDisplaySeconds: store.notice_display_seconds,
+        kpisEnabled: store.kpis_enabled,
+        noticesEnabled: store.notices_enabled,
+      },
+      demos,
+      kpi,
+      notices,
+      generatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure; original error is more useful.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (!setCors(req, res)) {
+    sendJson(res, 403, { error: "Origin not allowed" });
+    return;
+  }
+
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  if (req.method === "GET" && url.pathname === "/health") {
+    try {
+      await pool.query("SELECT 1");
+      sendJson(res, 200, { ok: true });
+    } catch (error) {
+      console.error("Health check failed", error);
+      sendJson(res, 503, { ok: false });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/display/bootstrap") {
+    const dealershipCode = dealershipCodeFromUrl(url);
+
+    if (!dealershipCode) {
+      sendJson(res, 400, { error: "Invalid dealership code" });
+      return;
+    }
+
+    try {
+      const bootstrap = await loadBootstrap(dealershipCode);
+      if (!bootstrap) {
+        sendJson(res, 404, { error: "Dealership not found" });
+        return;
+      }
+      sendJson(res, 200, bootstrap);
+    } catch (error) {
+      console.error("Bootstrap request failed", error);
+      sendJson(res, 500, { error: "Unable to load display data" });
+    }
+    return;
+  }
+
+  sendJson(res, 404, { error: "Not found" });
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`ArrKann display API listening on port ${PORT}`);
+});
+
+async function shutdown() {
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
