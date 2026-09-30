@@ -44,6 +44,12 @@ export const mockDemos: DemoRecord[] = [
     sublet: { type: "Rock Guard", status: "scheduled", scheduledAt: at(0, 15) },
   },
   {
+    id: "demo-23", scheduledAt: at(1, 9), customer: "Parker", unit: "2026 Rockwood Mini Lite 2516S",
+    stockNumber: "186500", vinLast6: "Z51234", demoTech: "John", pdiTech: "Martin",
+    stage: "queued",
+    service: "not-started", detail: "not-started", protection: "not-started",
+  },
+  {
     id: "demo-6", scheduledAt: at(1, 11, 30), customer: "Wilson", unit: "2026 Rockwood 2906BS",
     stockNumber: "185722", vinLast6: "F89042", demoTech: "Chris", pdiTech: "Sam",
     stage: "queued",
