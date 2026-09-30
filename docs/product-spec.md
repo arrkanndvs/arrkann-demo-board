@@ -135,3 +135,7 @@ The Next Demo banner uses three clearly separated zones: label/count, date and t
 
 ## Next Demo multi-demo layout
 When multiple demos share the next time slot, each demo appears on its own stacked row in the Next Demo card. The same stacked presentation is used in both landscape and portrait modes. The day label and calendar date are shown on separate lines when needed so the date is never truncated with an ellipsis.
+
+
+## Landscape column spacing
+Landscape column spacing is responsive. Extra horizontal space is weighted toward Customer and especially Unit / Stock / VIN so longer year/make/model descriptions remain readable. Demo Tech, PDI Tech, work-status, Sublet, and Stage retain practical minimum widths and expand more modestly.
