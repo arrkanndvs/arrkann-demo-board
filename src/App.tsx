@@ -1,5 +1,5 @@
 import { BoardPage } from "./board/BoardPage";
-import { HuddlePage } from "./huddle/HuddlePage";
+import { KpisPage } from "./kpis/KpisPage";
 import { StaffPage } from "./app/StaffPage";
 
 export default function App() {
@@ -10,8 +10,8 @@ export default function App() {
     return <StaffPage />;
   }
 
-  if (path.startsWith("/huddle") || view === "huddle") {
-    return <HuddlePage />;
+  if (path.startsWith("/kpis") || path.startsWith("/huddle") || view === "kpis" || view === "huddle") {
+    return <KpisPage />;
   }
 
   return <BoardPage />;
