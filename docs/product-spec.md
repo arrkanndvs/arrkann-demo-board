@@ -22,12 +22,12 @@ Visible fields:
 
 Display pages:
 - Demo Board: full-width demo schedule plus a compact, prominent Next Demo banner
-- Morning Huddle: dedicated full-screen Service KPIs, Parts KPIs, and Announcements
-- Board/Huddle buttons are available in the header
-- Keyboard/remote shortcuts: 1 or Left Arrow = Demo Board; 2 or Right Arrow = Morning Huddle
+- KPIs: dedicated full-screen Service and Parts KPI display
+- Board/KPIs buttons are available in the header
+- Keyboard/remote shortcuts: 1 or Left Arrow = Demo Board; 2 or Right Arrow = KPIs
 - no work-status legend or separate Today's Demos card; schedule day headers and top-right risk count carry that information
 
-### Morning Huddle calculation
+### KPIs calculation
 Monthly setup values:
 - Service GP budget
 - Parts GP budget
@@ -57,7 +57,7 @@ V1 staff functions:
 - update detail completion
 - update protection completion
 - add short blocker note
-- manage announcements
+- manage notices
 
 ## Workflow stage and row-color logic
 Primary workflow stages:
@@ -96,7 +96,7 @@ The TV board supports explicit display layouts:
 - Landscape: /board?layout=landscape
 - Portrait: /board?layout=portrait
 
-Portrait mode places a prominent full-width Next Demo banner above the demo schedule. The schedule remains a full 10-column operational board — including Stock/VIN, Demo Tech, PDI Tech, Svc, Clean, ProPak, Sublet, and Stage — rather than collapsing to the mobile card layout. Morning Huddle and Announcements now live on their own display page so they do not consume Demo Board space. The portrait layout can also be previewed on a landscape monitor.
+Portrait mode places a prominent full-width Next Demo banner above the demo schedule. The schedule remains a full 10-column operational board — including Stock/VIN, Demo Tech, PDI Tech, Svc, Clean, ProPak, Sublet, and Stage — rather than collapsing to the mobile card layout. KPIs and Notices now live on their own display page so they do not consume Demo Board space. The portrait layout can also be previewed on a landscape monitor.
 
 A compact Landscape / Portrait toggle is available in the TV board header. Changing it updates the URL so the selected layout can be bookmarked or used directly on the display device.
 
@@ -126,7 +126,7 @@ If two or more demos share the same next scheduled date and time, the Next Demo 
 
 
 ## Stock and VIN labels
-The unit identification line uses explicit labels for faster recognition: `Stk 18627` and `VIN# A10284`.
+The unit identification line uses explicit labels for faster notice: `Stk 18627` and `VIN# A10284`.
 
 
 ## Next Demo readability
@@ -149,16 +149,20 @@ Portrait column spacing is responsive across common display widths. The full ope
 In landscape mode, the Parts KPI card uses a compact three-column metric row so Gross Profit, GP Budget, and Ahead/Remaining are always visible. The right-side vertical split gives Parts slightly more room than Team Notes, and both cards tighten responsively on narrower landscape displays.
 
 
-## Recognition cycle
-Recognition is an optional dated display slide in the Demo Board rotation. Each recognition item has:
+## Notices cycle
+Notices is an optional dated display slide in the Demo Board rotation. Each notice item has:
 - start date
 - end date
 - optional label
 - headline
 - rich-text body
 
-The date range is inclusive. If no recognition item is active for the current date, no recognition slide is inserted and the Demo Board cycles normally. If one or more recognition items are active, they appear after all Demo Board schedule pages and before the cycle returns to page 1.
+The date range is inclusive. If no notice item is active for the current date, no notice slide is inserted and the Demo Board cycles normally. If one or more notice items are active, they appear after all Demo Board schedule pages and before the cycle returns to page 1.
 
-Multiple active recognition items are shown as separate slides. Rich text supports paragraphs, bold, italics, underline, lists, and block quotes; unsupported markup and attributes are stripped before display.
+Multiple active notice items are shown as separate slides. Rich text supports paragraphs, bold, italics, underline, lists, and block quotes; unsupported markup and attributes are stripped before display.
 
-Example uses include birthdays, work anniversaries, customer-review callouts, and employee recognition. The current implementation uses mock recognition data until the staff editor and Neon persistence are connected.
+Example uses include birthdays, work anniversaries, customer-review callouts, and employee notice. The current implementation uses mock notice data until the staff editor and Neon persistence are connected.
+
+
+## Notices as announcements
+Notices are also the home for general announcements, replacing the Team Notes area that previously lived on the KPI page. A notice can be a birthday, anniversary, employee/customer recognition item, review callout, safety reminder, general shop announcement, or other dated message. Only notices whose inclusive start/end date range contains the current date enter the display cycle.
