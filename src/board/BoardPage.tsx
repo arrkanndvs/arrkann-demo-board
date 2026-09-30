@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { mockDemos } from "../data/mockDemos";
 import type { DemoRecord, DemoStage, OverallStatus, WorkStatus } from "../types";
 
-const TARGET_DEMOS_PER_PAGE = 9;
+const LANDSCAPE_DEMOS_PER_PAGE = 9;
+const PORTRAIT_DEMOS_PER_PAGE = 24;
 const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
 
@@ -121,13 +122,13 @@ function groupByDay(demos: DemoRecord[]) {
   }, []);
 }
 
-function paginateGroups(groups: DemoGroup[]) {
+function paginateGroups(groups: DemoGroup[], targetDemosPerPage: number) {
   const pages: DemoGroup[][] = [];
   let page: DemoGroup[] = [];
   let demoCount = 0;
 
   for (const group of groups) {
-    const wouldOverflow = page.length > 0 && demoCount + group.demos.length > TARGET_DEMOS_PER_PAGE;
+    const wouldOverflow = page.length > 0 && demoCount + group.demos.length > targetDemosPerPage;
 
     if (wouldOverflow) {
       pages.push(page);
@@ -204,7 +205,8 @@ export function BoardPage() {
   );
 
   const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
-  const pages = useMemo(() => paginateGroups(groups), [groups]);
+  const targetDemosPerPage = layout === "portrait" ? PORTRAIT_DEMOS_PER_PAGE : LANDSCAPE_DEMOS_PER_PAGE;
+  const pages = useMemo(() => paginateGroups(groups, targetDemosPerPage), [groups, targetDemosPerPage]);
   const activePage = pages[pageIndex] ?? pages[0] ?? [];
   const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
   const pageDuration = pageIndex === 0 ? FIRST_PAGE_DURATION_MS : OTHER_PAGE_DURATION_MS;
