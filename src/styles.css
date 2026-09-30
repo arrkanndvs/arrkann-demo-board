@@ -1216,3 +1216,125 @@ button, input, select { font: inherit; }
     font-size: 22px;
   }
 }
+
+
+/* Next Demo stacked layout refinement */
+.board-shell .next-card--board,
+.board-shell--portrait .next-card--board {
+  grid-template-columns: 112px 340px minmax(0, 1fr);
+}
+
+.next-card__when {
+  grid-template-columns: minmax(150px, 1fr) auto;
+  gap: 28px;
+  overflow: visible;
+}
+
+.board-shell .next-card--board .next-card__date,
+.board-shell--portrait .next-card--board .next-card__date {
+  display: grid;
+  gap: 3px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.board-shell .next-card--board .next-card__date strong,
+.board-shell--portrait .next-card--board .next-card__date strong {
+  color: #5e4700;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.board-shell .next-card--board .next-card__date small,
+.board-shell--portrait .next-card--board .next-card__date small {
+  color: #7a641f;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.next-card__demos,
+.board-shell--portrait .next-card__demos {
+  grid-template-columns: 1fr;
+  gap: 0;
+  align-self: stretch;
+}
+
+.next-card__demo {
+  min-height: 34px;
+  padding: 4px 0 4px 16px;
+}
+
+.next-card__demo + .next-card__demo {
+  border-left: 0;
+  border-top: 1px solid rgba(114,86,0,.22);
+}
+
+.next-card__demo .next-card__unit {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 0;
+}
+
+.board-shell .next-card--board h3,
+.board-shell--portrait .next-card--board h3 {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.board-shell .next-card--board p,
+.board-shell--portrait .next-card--board p {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.next-card__demo .stage-chip {
+  justify-self: end !important;
+  margin-left: auto !important;
+  min-width: max-content;
+}
+
+@media (max-width: 1050px) {
+  .board-shell .next-card--board,
+  .board-shell--portrait .next-card--board {
+    grid-template-columns: 100px 300px minmax(0, 1fr);
+  }
+
+  .next-card__when {
+    grid-template-columns: minmax(132px, 1fr) auto;
+    gap: 20px;
+  }
+
+  .board-shell .next-card--board .next-card__date strong,
+  .board-shell--portrait .next-card--board .next-card__date strong {
+    font-size: 21px;
+  }
+
+  .board-shell .next-card--board .next-card__date small,
+  .board-shell--portrait .next-card--board .next-card__date small {
+    font-size: 13px;
+  }
+
+  .board-shell .next-card--board .next-card__time,
+  .board-shell--portrait .next-card--board .next-card__time {
+    font-size: 23px;
+  }
+
+  .board-shell .next-card--board h3,
+  .board-shell--portrait .next-card--board h3 {
+    font-size: 22px;
+  }
+
+  .board-shell .next-card--board p,
+  .board-shell--portrait .next-card--board p {
+    font-size: 15px;
+  }
+}
