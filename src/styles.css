@@ -1080,3 +1080,139 @@ button, input, select { font: inherit; }
 .board-shell--portrait .next-card__demos {
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
 }
+
+
+/* Next Demo clarity layout */
+.board-shell .next-card--board,
+.board-shell--portrait .next-card--board {
+  grid-template-columns: 112px 360px minmax(0, 1fr);
+  column-gap: 20px;
+  min-height: 76px;
+  padding: 10px 16px;
+}
+
+.next-card__label {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding-right: 14px;
+  border-right: 1px solid rgba(114,86,0,.22);
+}
+
+.next-card__label .eyebrow {
+  color: #725600;
+  font-size: 11px;
+  line-height: 1.05;
+}
+
+.next-card__label small {
+  color: #7a641f;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .045em;
+  white-space: nowrap;
+}
+
+.next-card__when {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding-right: 18px;
+  border-right: 1px solid rgba(114,86,0,.22);
+}
+
+.board-shell .next-card--board .next-card__date,
+.board-shell--portrait .next-card--board .next-card__date {
+  min-width: 0;
+  overflow: hidden;
+  color: #5e4700;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: .005em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-shell .next-card--board .next-card__time,
+.board-shell--portrait .next-card--board .next-card__time {
+  color: var(--night-sky);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.next-card__demos {
+  align-items: stretch;
+  gap: 12px;
+}
+
+.next-card__demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 0 0 0 16px;
+  border-left: 0;
+}
+
+.next-card__demo + .next-card__demo {
+  border-left: 1px solid rgba(114,86,0,.22);
+}
+
+.next-card__demo .next-card__unit {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+}
+
+.board-shell .next-card--board h3,
+.board-shell--portrait .next-card--board h3 {
+  margin: 0;
+  overflow: hidden;
+  color: #102f35;
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-shell .next-card--board p,
+.board-shell--portrait .next-card--board p {
+  margin: 0;
+  overflow: hidden;
+  color: #334b4f;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-shell .next-card--board .stage-chip,
+.board-shell--portrait .next-card--board .stage-chip {
+  justify-self: end;
+  margin-left: 0 !important;
+  font-size: 10px;
+  padding: 7px 11px;
+}
+
+@media (max-width: 1050px) {
+  .board-shell .next-card--board,
+  .board-shell--portrait .next-card--board {
+    grid-template-columns: 96px 300px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+
+  .board-shell .next-card--board .next-card__date,
+  .board-shell--portrait .next-card--board .next-card__date,
+  .board-shell .next-card--board .next-card__time,
+  .board-shell--portrait .next-card--board .next-card__time {
+    font-size: 22px;
+  }
+}
