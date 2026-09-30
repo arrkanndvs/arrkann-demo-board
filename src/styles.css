@@ -182,6 +182,10 @@ button, input, select { font: inherit; }
   background: #d2e8f8;
   --row-accent: #4b8fbd;
 }
+.demo-row-tone--in-detail {
+  background: #e7ddf6;
+  --row-accent: #7a5fb3;
+}
 .demo-row-tone--risk {
   background: #f7d1cd;
   --row-accent: var(--risk);
@@ -199,6 +203,7 @@ button, input, select { font: inherit; }
 }
 .demo-row-tone--complete::before,
 .demo-row-tone--ready-detail::before,
+.demo-row-tone--in-detail::before,
 .demo-row-tone--risk::before,
 .demo-row-tone--sublet-unscheduled::before,
 .demo-row-tone--sublet-scheduled::before {
@@ -300,6 +305,7 @@ button, input, select { font: inherit; }
 .stage-chip--queued { background: #f6df9f; color: #5b4300; }
 .stage-chip--in-pdi { background: #cfe3e6; color: var(--night-sky); }
 .stage-chip--ready-detail { background: #bcdcf1; color: #174f74; }
+.stage-chip--in-detail { background: #d8c8ee; color: #553d82; }
 .stage-chip--complete { background: #bfe2ca; color: #1f6a43; }
 
 .blocker {
