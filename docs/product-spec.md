@@ -20,16 +20,11 @@ Visible fields:
 - Sublet type, status, and scheduled date/time when required
 - Workflow stage
 
-Sidebar:
-- compact next demo
-- Morning Huddle KPI card
-  - Service GP / budget / remaining
-  - Service percent to budget
-  - collectable hours required
-  - collectable hours required per tech per remaining workday
-  - Parts GP / budget / remaining or ahead
-  - Parts percent to budget
-- larger announcements area
+Display pages:
+- Demo Board: full-width demo schedule plus a compact, prominent Next Demo banner
+- Morning Huddle: dedicated full-screen Service KPIs, Parts KPIs, and Announcements
+- Board/Huddle buttons are available in the header
+- Keyboard/remote shortcuts: 1 or Left Arrow = Demo Board; 2 or Right Arrow = Morning Huddle
 - no work-status legend or separate Today's Demos card; schedule day headers and top-right risk count carry that information
 
 ### Morning Huddle calculation
@@ -101,6 +96,10 @@ The TV board supports explicit display layouts:
 - Landscape: /board?layout=landscape
 - Portrait: /board?layout=portrait
 
-Portrait mode places a prominent full-width Next Demo banner above the demo schedule. The schedule remains a full 10-column operational board — including Stock/VIN, Demo Tech, PDI Tech, Svc, Clean, ProPak, Sublet, and Stage — rather than collapsing to the mobile card layout. Morning Huddle and Announcements remain beneath it. The portrait layout can also be previewed on a landscape monitor.
+Portrait mode places a prominent full-width Next Demo banner above the demo schedule. The schedule remains a full 10-column operational board — including Stock/VIN, Demo Tech, PDI Tech, Svc, Clean, ProPak, Sublet, and Stage — rather than collapsing to the mobile card layout. Morning Huddle and Announcements now live on their own display page so they do not consume Demo Board space. The portrait layout can also be previewed on a landscape monitor.
 
 A compact Landscape / Portrait toggle is available in the TV board header. Changing it updates the URL so the selected layout can be bookmarked or used directly on the display device.
+
+
+## Next Demo banner
+The Demo Board keeps a compact Next Demo banner above the schedule. It displays the day/date as well as the time so staff can distinguish a 9:00 AM demo tomorrow from a 9:00 AM demo later in the week.
