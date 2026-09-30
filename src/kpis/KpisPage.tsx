@@ -13,6 +13,11 @@ const morningHuddle = {
     actualGp: 24561,
     budgetGp: 20542,
   },
+  shopEfficiency: {
+    periodStart: "Sep 1",
+    periodEnd: "Sep 29",
+    percent: 63,
+  },
 };
 
 function formatCurrency(value: number) {
@@ -176,6 +181,14 @@ export function KpisPage() {
               </strong>
             </div>
           </div>
+        </section>
+
+        <section className="huddle-screen__card huddle-screen__card--efficiency">
+          <div className="efficiency-kpi__label">Average Shop Efficiency</div>
+          <div className="efficiency-kpi__period">
+            For Period {morningHuddle.shopEfficiency.periodStart}–{morningHuddle.shopEfficiency.periodEnd}
+          </div>
+          <strong className="efficiency-kpi__value">{morningHuddle.shopEfficiency.percent}%</strong>
         </section>
       </div>
     </main>
