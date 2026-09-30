@@ -92,18 +92,15 @@ function formatDay(date: Date) {
   }).toUpperCase();
 }
 
-function formatNextDemoDate(date: Date) {
-  const dayLabel = formatDay(date);
-  const dateLabel = date.toLocaleDateString([], {
+function formatNextDemoDay(date: Date) {
+  return formatDay(date);
+}
+
+function formatNextDemoCalendarDate(date: Date) {
+  return date.toLocaleDateString([], {
     month: "short",
     day: "numeric",
   }).toUpperCase();
-
-  if (dayLabel === "TODAY" || dayLabel === "TOMORROW") {
-    return `${dayLabel} · ${dateLabel}`;
-  }
-
-  return dayLabel;
 }
 
 function dateKey(date: Date) {
@@ -320,7 +317,10 @@ export function BoardPage() {
               {nextDemos.length > 1 && <small>{nextDemos.length} AT THIS TIME</small>}
             </div>
             <div className="next-card__when">
-              <span className="next-card__date">{formatNextDemoDate(nextDemo.scheduledAt)}</span>
+              <span className="next-card__date">
+                <strong>{formatNextDemoDay(nextDemo.scheduledAt)}</strong>
+                <small>{formatNextDemoCalendarDate(nextDemo.scheduledAt)}</small>
+              </span>
               <strong className="next-card__time">{formatTime(nextDemo.scheduledAt)}</strong>
             </div>
             <div className="next-card__demos">
