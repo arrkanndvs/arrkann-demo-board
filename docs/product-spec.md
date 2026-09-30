@@ -139,3 +139,7 @@ When multiple demos share the next time slot, each demo appears on its own stack
 
 ## Landscape column spacing
 Landscape column spacing is responsive. Extra horizontal space is weighted toward Customer and especially Unit / Stock / VIN so longer year/make/model descriptions remain readable. Demo Tech, PDI Tech, work-status, Sublet, and Stage retain practical minimum widths and expand more modestly.
+
+
+## Portrait column spacing
+Portrait column spacing is responsive across common display widths. The full operational grid remains visible, with extra width weighted toward Unit / Stock / VIN and Customer. Wider portrait displays increase spacing and type slightly; narrower portrait displays tighten non-critical columns first while preserving the complete status and stage structure.
