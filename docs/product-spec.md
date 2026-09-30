@@ -92,3 +92,11 @@ The final time-based At Risk thresholds will be configurable. Current concept:
 
 ## Privacy
 The TV should display only operationally necessary data. Use VIN last 6 rather than full VIN.
+
+
+## Display orientation
+The TV board supports explicit display layouts:
+- Landscape: /board?layout=landscape
+- Portrait: /board?layout=portrait
+
+Portrait mode keeps the full demo schedule across the screen and moves Next Demo, Morning Huddle, and Announcements into a horizontal card row beneath it. The portrait layout can also be previewed on a landscape monitor.
