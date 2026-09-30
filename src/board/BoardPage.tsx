@@ -51,6 +51,7 @@ function rowTone(demo: DemoRecord) {
   if (status === "ready") return "complete";
   if (demo.sublet?.status === "required") return "sublet-unscheduled";
   if (demo.sublet?.status === "scheduled") return "sublet-scheduled";
+  if (demo.stage === "in-detail") return "in-detail";
   if (demo.stage === "ready-detail") return "ready-detail";
   return "neutral";
 }
@@ -60,6 +61,7 @@ function stageText(stage: DemoStage, pdiTech: string) {
   if (stage === "queued") return pdiTech && pdiTech !== "—" ? `NEXT: ${pdiTech.toUpperCase()}` : "NEXT";
   if (stage === "in-pdi") return pdiTech && pdiTech !== "—" ? `PDI: ${pdiTech.toUpperCase()}` : "IN PDI";
   if (stage === "ready-detail") return "READY FOR DETAIL";
+  if (stage === "in-detail") return "IN DETAIL";
   return "COMPLETE";
 }
 
