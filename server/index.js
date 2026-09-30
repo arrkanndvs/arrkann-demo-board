@@ -99,87 +99,87 @@ async function loadBootstrap(dealershipCode) {
 
     const store = dealershipResult.rows[0];
 
-    const [demoResult, kpiResult, noticeResult] = await Promise.all([
-      client.query(
-        `SELECT
-           dr.id,
-           dr.scheduled_at,
-           dr.customer_name,
-           dr.unit_description,
-           dr.stock_number,
-           dr.vin_last6,
-           COALESCE(dt.display_name, dr.demo_tech_name_snapshot, '—') AS demo_tech,
-           COALESCE(pt.display_name, dr.pdi_tech_name_snapshot, '—') AS pdi_tech,
-           dr.stage,
-           dr.service_status,
-           dr.clean_status,
-           dr.propak_status,
-           dr.blocker,
-           sub.id AS sublet_id,
-           sub.sublet_type,
-           sub.status AS sublet_status,
-           sub.scheduled_at AS sublet_scheduled_at
-         FROM demo_records dr
-         LEFT JOIN employees dt ON dt.id = dr.demo_tech_employee_id
-         LEFT JOIN employees pt ON pt.id = dr.pdi_tech_employee_id
-         LEFT JOIN LATERAL (
-           SELECT ds.id, ds.sublet_type, ds.status, ds.scheduled_at
-           FROM demo_sublets ds
-           WHERE ds.demo_id = dr.id
-             AND ds.archived_at IS NULL
-           ORDER BY
-             CASE ds.status WHEN 'required' THEN 1 WHEN 'scheduled' THEN 2 ELSE 3 END,
-             ds.created_at
-           LIMIT 1
-         ) sub ON true
-         WHERE dr.dealership_id = $1
-           AND dr.archived_at IS NULL
-           AND dr.scheduled_at >= (
-             date_trunc('day', current_timestamp AT TIME ZONE $2) AT TIME ZONE $2
-           )
-           AND dr.scheduled_at < (
-             (date_trunc('day', current_timestamp AT TIME ZONE $2) + interval '21 days') AT TIME ZONE $2
-           )
-         ORDER BY dr.scheduled_at, dr.id`,
-        [store.id, store.timezone],
-      ),
-      client.query(
-        `SELECT *
-         FROM kpi_periods
-         WHERE dealership_id = $1
-           AND archived_at IS NULL
-           AND status IN ('published', 'draft')
+    const demoResult = await client.query(
+      `SELECT
+         dr.id,
+         dr.scheduled_at,
+         dr.customer_name,
+         dr.unit_description,
+         dr.stock_number,
+         dr.vin_last6,
+         COALESCE(dt.display_name, dr.demo_tech_name_snapshot, '—') AS demo_tech,
+         COALESCE(pt.display_name, dr.pdi_tech_name_snapshot, '—') AS pdi_tech,
+         dr.stage,
+         dr.service_status,
+         dr.clean_status,
+         dr.propak_status,
+         dr.blocker,
+         sub.id AS sublet_id,
+         sub.sublet_type,
+         sub.status AS sublet_status,
+         sub.scheduled_at AS sublet_scheduled_at
+       FROM demo_records dr
+       LEFT JOIN employees dt ON dt.id = dr.demo_tech_employee_id
+       LEFT JOIN employees pt ON pt.id = dr.pdi_tech_employee_id
+       LEFT JOIN LATERAL (
+         SELECT ds.id, ds.sublet_type, ds.status, ds.scheduled_at
+         FROM demo_sublets ds
+         WHERE ds.demo_id = dr.id
+           AND ds.archived_at IS NULL
          ORDER BY
-           CASE status WHEN 'published' THEN 0 ELSE 1 END,
-           period_end DESC,
-           period_start DESC,
-           updated_at DESC
-         LIMIT 1`,
-        [store.id],
-      ),
-      client.query(
-        `SELECT n.*
-         FROM notices n
-         WHERE n.is_active = true
-           AND n.archived_at IS NULL
-           AND (current_timestamp AT TIME ZONE $2)::date BETWEEN n.start_date AND n.end_date
-           AND (
-             n.audience_scope = 'corporate'
-             OR (n.audience_scope = 'dealership' AND n.dealership_id = $1)
-             OR (
-               n.audience_scope = 'selected'
-               AND EXISTS (
-                 SELECT 1
-                 FROM notice_dealership_targets ndt
-                 WHERE ndt.notice_id = n.id
-                   AND ndt.dealership_id = $1
-               )
+           CASE ds.status WHEN 'required' THEN 1 WHEN 'scheduled' THEN 2 ELSE 3 END,
+           ds.created_at
+         LIMIT 1
+       ) sub ON true
+       WHERE dr.dealership_id = $1
+         AND dr.archived_at IS NULL
+         AND dr.scheduled_at >= (
+           date_trunc('day', current_timestamp AT TIME ZONE $2) AT TIME ZONE $2
+         )
+         AND dr.scheduled_at < (
+           (date_trunc('day', current_timestamp AT TIME ZONE $2) + interval '21 days') AT TIME ZONE $2
+         )
+       ORDER BY dr.scheduled_at, dr.id`,
+      [store.id, store.timezone],
+    );
+
+    const kpiResult = await client.query(
+      `SELECT *
+       FROM kpi_periods
+       WHERE dealership_id = $1
+         AND archived_at IS NULL
+         AND status IN ('published', 'draft')
+       ORDER BY
+         CASE status WHEN 'published' THEN 0 ELSE 1 END,
+         period_end DESC,
+         period_start DESC,
+         updated_at DESC
+       LIMIT 1`,
+      [store.id],
+    );
+
+    const noticeResult = await client.query(
+      `SELECT n.*
+       FROM notices n
+       WHERE n.is_active = true
+         AND n.archived_at IS NULL
+         AND (current_timestamp AT TIME ZONE $2)::date BETWEEN n.start_date AND n.end_date
+         AND (
+           n.audience_scope = 'corporate'
+           OR (n.audience_scope = 'dealership' AND n.dealership_id = $1)
+           OR (
+             n.audience_scope = 'selected'
+             AND EXISTS (
+               SELECT 1
+               FROM notice_dealership_targets ndt
+               WHERE ndt.notice_id = n.id
+                 AND ndt.dealership_id = $1
              )
            )
-         ORDER BY n.priority ASC, n.start_date ASC, n.created_at ASC`,
-        [store.id, store.timezone],
-      ),
-    ]);
+         )
+       ORDER BY n.priority ASC, n.start_date ASC, n.created_at ASC`,
+      [store.id, store.timezone],
+    );
 
     await client.query("COMMIT");
 
