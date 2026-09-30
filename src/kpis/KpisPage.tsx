@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { formatPeriodDate, loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 
-const morningHuddle = {
+const fallbackKpis = {
   workDaysInMonth: 21,
   workDaysRemaining: 2,
   scheduledTechs: 5.5,
@@ -33,24 +34,65 @@ function budgetPercent(actual: number, budget: number) {
 }
 
 export function KpisPage() {
+  const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
     return requestedLayout === "portrait" ? "portrait" : "landscape";
   });
 
-  const servicePercent = budgetPercent(morningHuddle.service.actualGp, morningHuddle.service.budgetGp);
-  const serviceDifference = morningHuddle.service.actualGp - morningHuddle.service.budgetGp;
+  const kpis = useMemo(() => {
+    if (!displayData?.kpi) return fallbackKpis;
+
+    return {
+      workDaysInMonth: displayData.kpi.workDaysInMonth ?? fallbackKpis.workDaysInMonth,
+      workDaysRemaining: displayData.kpi.workDaysRemaining ?? 0,
+      scheduledTechs: displayData.kpi.scheduledTechs,
+      averageBillingRate: displayData.kpi.averageBillingRate,
+      service: displayData.kpi.service,
+      parts: displayData.kpi.parts,
+      shopEfficiency: {
+        periodStart: formatPeriodDate(displayData.kpi.periodStart),
+        periodEnd: formatPeriodDate(displayData.kpi.periodEnd),
+        percent: displayData.kpi.shopEfficiency.percent,
+      },
+    };
+  }, [displayData]);
+
+  const dealershipName = displayData?.dealership.name.toUpperCase() ?? "CALGARY EAST";
+  const servicePercent = budgetPercent(kpis.service.actualGp, kpis.service.budgetGp);
+  const serviceDifference = kpis.service.actualGp - kpis.service.budgetGp;
   const serviceRemaining = Math.max(0, -serviceDifference);
-  const serviceHoursRequired = morningHuddle.averageBillingRate > 0
-    ? serviceRemaining / morningHuddle.averageBillingRate
+  const serviceHoursRequired = kpis.averageBillingRate > 0
+    ? serviceRemaining / kpis.averageBillingRate
     : 0;
-  const remainingTechDays = morningHuddle.workDaysRemaining * morningHuddle.scheduledTechs;
+  const remainingTechDays = kpis.workDaysRemaining * kpis.scheduledTechs;
   const serviceHoursPerTechDay = remainingTechDays > 0
     ? serviceHoursRequired / remainingTechDays
     : 0;
 
-  const partsPercent = budgetPercent(morningHuddle.parts.actualGp, morningHuddle.parts.budgetGp);
-  const partsDifference = morningHuddle.parts.actualGp - morningHuddle.parts.budgetGp;
+  const partsPercent = budgetPercent(kpis.parts.actualGp, kpis.parts.budgetGp);
+  const partsDifference = kpis.parts.actualGp - kpis.parts.budgetGp;
+
+  useEffect(() => {
+    let mounted = true;
+
+    const refresh = async () => {
+      try {
+        const data = await loadDisplayBootstrap();
+        if (mounted) setDisplayData(data);
+      } catch (error) {
+        console.error("Unable to refresh KPI data; using local fallback values.", error);
+      }
+    };
+
+    void refresh();
+    const timer = window.setInterval(refresh, 60_000);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   function changeLayout(nextLayout: "landscape" | "portrait") {
     setLayout(nextLayout);
@@ -78,7 +120,7 @@ export function KpisPage() {
         <div className="brand-lockup">
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
           <div>
-            <span>CALGARY EAST</span>
+            <span>{dealershipName}</span>
             <h1>KPIs</h1>
           </div>
         </div>
@@ -130,8 +172,8 @@ export function KpisPage() {
           </div>
 
           <div className="huddle-screen__metrics">
-            <div><span>Gross Profit</span><strong>{formatCurrency(morningHuddle.service.actualGp)}</strong></div>
-            <div><span>GP Budget</span><strong>{formatCurrency(morningHuddle.service.budgetGp)}</strong></div>
+            <div><span>Gross Profit</span><strong>{formatCurrency(kpis.service.actualGp)}</strong></div>
+            <div><span>GP Budget</span><strong>{formatCurrency(kpis.service.budgetGp)}</strong></div>
             <div>
               <span>{serviceDifference >= 0 ? "Ahead" : "Remaining"}</span>
               <strong className={serviceDifference >= 0 ? "budget-ahead" : ""}>
@@ -152,9 +194,9 @@ export function KpisPage() {
           </div>
 
           <div className="huddle-screen__context">
-            <span><strong>{morningHuddle.workDaysRemaining}</strong> workdays remaining</span>
-            <span><strong>{morningHuddle.scheduledTechs}</strong> scheduled techs</span>
-            <span><strong>{formatCurrency(morningHuddle.averageBillingRate)}</strong> billing rate</span>
+            <span><strong>{kpis.workDaysRemaining}</strong> workdays remaining</span>
+            <span><strong>{kpis.scheduledTechs}</strong> scheduled techs</span>
+            <span><strong>{formatCurrency(kpis.averageBillingRate)}</strong> billing rate</span>
           </div>
         </section>
 
@@ -172,8 +214,8 @@ export function KpisPage() {
           </div>
 
           <div className="huddle-screen__metrics huddle-screen__metrics--parts">
-            <div><span>Gross Profit</span><strong>{formatCurrency(morningHuddle.parts.actualGp)}</strong></div>
-            <div><span>GP Budget</span><strong>{formatCurrency(morningHuddle.parts.budgetGp)}</strong></div>
+            <div><span>Gross Profit</span><strong>{formatCurrency(kpis.parts.actualGp)}</strong></div>
+            <div><span>GP Budget</span><strong>{formatCurrency(kpis.parts.budgetGp)}</strong></div>
             <div>
               <span>{partsDifference >= 0 ? "Ahead" : "Remaining"}</span>
               <strong className={partsDifference >= 0 ? "budget-ahead" : ""}>
@@ -186,9 +228,9 @@ export function KpisPage() {
         <section className="huddle-screen__card huddle-screen__card--efficiency">
           <div className="efficiency-kpi__label">Average Shop Efficiency</div>
           <div className="efficiency-kpi__period">
-            For Period {morningHuddle.shopEfficiency.periodStart}–{morningHuddle.shopEfficiency.periodEnd}
+            For Period {kpis.shopEfficiency.periodStart}–{kpis.shopEfficiency.periodEnd}
           </div>
-          <strong className="efficiency-kpi__value">{morningHuddle.shopEfficiency.percent}%</strong>
+          <strong className="efficiency-kpi__value">{kpis.shopEfficiency.percent}%</strong>
         </section>
       </div>
     </main>
