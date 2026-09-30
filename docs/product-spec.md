@@ -131,3 +131,7 @@ The unit identification line uses explicit labels for faster recognition: `Stk 1
 
 ## Next Demo readability
 The Next Demo banner uses three clearly separated zones: label/count, date and time, and demo/customer details. Date and time are equal-size high-priority text with dedicated spacing so they cannot overlap. Customer and unit information occupy their own area, with the stage badge right-justified.
+
+
+## Next Demo multi-demo layout
+When multiple demos share the next time slot, each demo appears on its own stacked row in the Next Demo card. The same stacked presentation is used in both landscape and portrait modes. The day label and calendar date are shown on separate lines when needed so the date is never truncated with an ellipsis.
