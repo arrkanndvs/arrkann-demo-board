@@ -201,8 +201,10 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
 
 export function BoardPage() {
   const [pageIndex, setPageIndex] = useState(0);
-  const requestedLayout = new URLSearchParams(window.location.search).get("layout");
-  const layout = requestedLayout === "portrait" ? "portrait" : "landscape";
+  const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
+    const requestedLayout = new URLSearchParams(window.location.search).get("layout");
+    return requestedLayout === "portrait" ? "portrait" : "landscape";
+  });
   const todayStart = startOfToday();
   const now = new Date();
 
@@ -233,6 +235,13 @@ export function BoardPage() {
   const partsPercent = budgetPercent(morningHuddle.parts.actualGp, morningHuddle.parts.budgetGp);
   const partsDifference = morningHuddle.parts.actualGp - morningHuddle.parts.budgetGp;
 
+  function changeLayout(nextLayout: "landscape" | "portrait") {
+    setLayout(nextLayout);
+    const url = new URL(window.location.href);
+    url.searchParams.set("layout", nextLayout);
+    window.history.replaceState({}, "", url);
+  }
+
   useEffect(() => {
     if (pages.length <= 1) return;
 
@@ -259,7 +268,27 @@ export function BoardPage() {
         </div>
 
         <div className="date-lockup">
-          <strong>{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</strong>
+          <div className="date-lockup__top">
+            <strong>{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</strong>
+            <div className="orientation-toggle" aria-label="Board orientation">
+              <button
+                type="button"
+                className={layout === "landscape" ? "orientation-toggle__button orientation-toggle__button--active" : "orientation-toggle__button"}
+                aria-pressed={layout === "landscape"}
+                onClick={() => changeLayout("landscape")}
+              >
+                Landscape
+              </button>
+              <button
+                type="button"
+                className={layout === "portrait" ? "orientation-toggle__button orientation-toggle__button--active" : "orientation-toggle__button"}
+                aria-pressed={layout === "portrait"}
+                onClick={() => changeLayout("portrait")}
+              >
+                Portrait
+              </button>
+            </div>
+          </div>
           <div className="page-meta">
             {pages.length > 1
               ? <span>PAGE {pageIndex + 1} OF {pages.length} · {pageDemoCount} DEMOS</span>
