@@ -123,3 +123,7 @@ Year/make/model is the first line of the Unit / Stock / VIN column. Stock number
 
 ## Simultaneous demos
 If two or more demos share the same next scheduled date and time, the Next Demo banner displays every demo in that time slot rather than selecting only the first record. The shared date/time is shown once and each customer/unit keeps its own workflow stage badge.
+
+
+## Stock and VIN labels
+The unit identification line uses explicit labels for faster recognition: `Stk 18627` and `VIN# A10284`.
