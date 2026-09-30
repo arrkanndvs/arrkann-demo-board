@@ -1785,3 +1785,90 @@ button, input, select { font: inherit; }
     font-size: 24px;
   }
 }
+
+
+/* Shop efficiency KPI */
+.huddle-screen--landscape .huddle-screen__body {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.huddle-screen--landscape .huddle-screen__card--service {
+  grid-row: 1 / span 2;
+}
+
+.huddle-screen--landscape .huddle-screen__card--parts {
+  grid-row: 1;
+}
+
+.huddle-screen__card--efficiency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label value"
+    "period value";
+  align-items: center;
+  column-gap: 22px;
+  row-gap: 4px;
+  padding: 18px 22px;
+  border-top: 7px solid var(--wheat-field);
+  background:
+    linear-gradient(135deg, rgba(253,210,110,.18), transparent 45%),
+    #fff;
+}
+
+.huddle-screen--landscape .huddle-screen__card--efficiency {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.efficiency-kpi__label {
+  grid-area: label;
+  color: var(--night-sky);
+  font-size: clamp(18px, 1.65vw, 28px);
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.efficiency-kpi__period {
+  grid-area: period;
+  color: var(--muted);
+  font-size: clamp(11px, .9vw, 15px);
+  font-weight: 800;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+
+.efficiency-kpi__value {
+  grid-area: value;
+  color: var(--night-sky);
+  font-size: clamp(54px, 5vw, 82px);
+  font-weight: 900;
+  line-height: .85;
+}
+
+.huddle-screen--portrait .huddle-screen__body {
+  grid-template-rows: auto auto auto;
+}
+
+.huddle-screen--portrait .huddle-screen__card--efficiency {
+  grid-column: 1;
+  grid-row: auto;
+}
+
+@media (max-width: 1200px) and (min-width: 851px) {
+  .huddle-screen__card--efficiency {
+    padding: 14px 16px;
+  }
+
+  .efficiency-kpi__label {
+    font-size: 18px;
+  }
+
+  .efficiency-kpi__period {
+    font-size: 11px;
+  }
+
+  .efficiency-kpi__value {
+    font-size: 58px;
+  }
+}
