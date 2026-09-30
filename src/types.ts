@@ -25,3 +25,13 @@ export interface DemoRecord {
   sublet?: SubletWork;
   blocker?: string;
 }
+
+
+export interface RecognitionItem {
+  id: string;
+  startDate: Date;
+  endDate: Date;
+  title: string;
+  richTextHtml: string;
+  label?: string;
+}
