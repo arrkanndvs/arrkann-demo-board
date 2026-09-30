@@ -1438,3 +1438,90 @@ button, input, select { font: inherit; }
     column-gap: 4px;
   }
 }
+
+
+/* Responsive portrait column distribution
+   Portrait keeps the complete operational grid while scaling column widths
+   with the available viewport. Unit / Stock / VIN receives the most flexible
+   space so longer make/model names stay readable. */
+.board-shell--portrait .board-grid--header,
+.board-shell--portrait .demo-row {
+  grid-template-columns:
+    minmax(68px, .52fr)
+    minmax(145px, 1.00fr)
+    minmax(300px, 2.70fr)
+    minmax(96px, .78fr)
+    minmax(78px, .64fr)
+    minmax(38px, .34fr)
+    minmax(44px, .38fr)
+    minmax(50px, .44fr)
+    minmax(118px, 1.00fr)
+    minmax(122px, 1.02fr);
+  column-gap: clamp(4px, .55vw, 10px);
+}
+
+@media (min-width: 1500px) {
+  .board-shell--portrait .board-grid--header,
+  .board-shell--portrait .demo-row {
+    grid-template-columns:
+      minmax(74px, .52fr)
+      minmax(175px, 1.00fr)
+      minmax(390px, 3.05fr)
+      minmax(108px, .78fr)
+      minmax(90px, .64fr)
+      minmax(44px, .34fr)
+      minmax(50px, .38fr)
+      minmax(58px, .44fr)
+      minmax(140px, 1.00fr)
+      minmax(140px, 1.02fr);
+    column-gap: clamp(6px, .65vw, 13px);
+  }
+
+  .board-shell--portrait .customer-cell strong {
+    font-size: 19px;
+  }
+
+  .board-shell--portrait .unit-name,
+  .board-shell--portrait .stock-meta strong {
+    font-size: 16px;
+  }
+
+  .board-shell--portrait .stock-meta .vin-last6 {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 1200px) and (min-width: 851px) {
+  .board-shell--portrait .board-grid--header,
+  .board-shell--portrait .demo-row {
+    grid-template-columns:
+      64px
+      minmax(125px, .92fr)
+      minmax(255px, 2.45fr)
+      minmax(82px, .70fr)
+      minmax(66px, .58fr)
+      34px
+      38px
+      44px
+      minmax(100px, .88fr)
+      minmax(106px, .92fr);
+    column-gap: 3px;
+  }
+
+  .board-shell--portrait .customer-cell strong {
+    font-size: 16px;
+  }
+
+  .board-shell--portrait .unit-name,
+  .board-shell--portrait .stock-meta strong {
+    font-size: 14px;
+  }
+
+  .board-shell--portrait .stock-meta .vin-last6 {
+    font-size: 15px;
+  }
+
+  .board-shell--portrait .demo-tech-cell {
+    padding-left: 14px;
+  }
+}
