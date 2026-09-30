@@ -627,35 +627,78 @@ button, input, select { font: inherit; }
 /* Optional portrait-oriented TV layout. It can be forced with /board?layout=portrait
    even when previewing on a landscape monitor. */
 .board-shell--portrait .board-body {
-  grid-template-columns: 1fr;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 .board-shell--portrait .schedule-card {
+  grid-column: 1 / -1;
+  grid-row: 2;
   height: 100%;
 }
 
 .board-shell--portrait .side-panel {
-  height: auto;
-  grid-template-columns: .85fr 1.45fr 1fr;
-  grid-template-rows: 1fr;
-  align-items: stretch;
-}
-
-.board-shell--portrait .side-panel > section {
-  height: 100%;
+  display: contents;
 }
 
 .board-shell--portrait .next-card {
+  grid-column: 1 / -1;
+  grid-row: 1;
   display: grid;
-  align-content: center;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 10px 16px;
+  border: 2px solid #e1b84f !important;
+  border-left: 8px solid var(--wheat-field) !important;
+  background: #fff8dc !important;
+  box-shadow: 0 8px 22px rgba(14,53,59,.12) !important;
+}
+
+.board-shell--portrait .next-card__top {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.board-shell--portrait .next-card__top .eyebrow {
+  color: #725600;
+  font-size: 11px;
+}
+
+.board-shell--portrait .next-card__top strong {
+  font-size: 27px;
+}
+
+.board-shell--portrait .next-card__body {
+  margin-top: 0;
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+.board-shell--portrait .next-card h3 {
+  font-size: 19px;
+}
+
+.board-shell--portrait .next-card p {
+  max-width: 420px;
+  font-size: 11px;
+}
+
+.board-shell--portrait .next-card .stage-chip {
+  margin-left: auto;
+  font-size: 9px;
+  padding: 6px 9px;
 }
 
 .board-shell--portrait .huddle-card {
+  grid-column: 1;
+  grid-row: 3;
   min-width: 0;
 }
 
 .board-shell--portrait .announcement-card {
+  grid-column: 2;
+  grid-row: 3;
   min-height: 0;
 }
 
@@ -672,7 +715,30 @@ button, input, select { font: inherit; }
 }
 
 @media (max-width: 850px) {
-  .board-shell--portrait .side-panel {
+  .board-shell--portrait .board-body {
     grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .board-shell--portrait .next-card {
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .board-shell--portrait .schedule-card {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .board-shell--portrait .huddle-card {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .board-shell--portrait .announcement-card {
+    grid-column: 1;
+    grid-row: 4;
   }
 }
