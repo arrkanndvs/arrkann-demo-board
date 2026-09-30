@@ -126,7 +126,7 @@ If two or more demos share the same next scheduled date and time, the Next Demo 
 
 
 ## Stock and VIN labels
-The unit identification line uses explicit labels for faster notice: `Stk 18627` and `VIN# A10284`.
+The unit identification line uses explicit labels for faster identification: `Stk 18627` and `VIN# A10284`.
 
 
 ## Next Demo readability
@@ -145,8 +145,8 @@ Landscape column spacing is responsive. Extra horizontal space is weighted towar
 Portrait column spacing is responsive across common display widths. The full operational grid remains visible, with extra width weighted toward Unit / Stock / VIN and Customer. Wider portrait displays increase spacing and type slightly; narrower portrait displays tighten non-critical columns first while preserving the complete status and stage structure.
 
 
-## Huddle landscape responsiveness
-In landscape mode, the Parts KPI card uses a compact three-column metric row so Gross Profit, GP Budget, and Ahead/Remaining are always visible. The right-side vertical split gives Parts slightly more room than Team Notes, and both cards tighten responsively on narrower landscape displays.
+## KPI landscape responsiveness
+In landscape mode, the Parts KPI card uses a compact three-column metric row so Gross Profit, GP Budget, and Ahead/Remaining are always visible. The right-side vertical split gives Parts slightly more room than Notices, and both cards tighten responsively on narrower landscape displays.
 
 
 ## Notices cycle
@@ -161,7 +161,7 @@ The date range is inclusive. If no notice item is active for the current date, n
 
 Multiple active notice items are shown as separate slides. Rich text supports paragraphs, bold, italics, underline, lists, and block quotes; unsupported markup and attributes are stripped before display.
 
-Example uses include birthdays, work anniversaries, customer-review callouts, and employee notice. The current implementation uses mock notice data until the staff editor and Neon persistence are connected.
+Example uses include birthdays, work anniversaries, customer-review callouts, and employee recognition. The current implementation uses mock notice data until the staff editor and Neon persistence are connected.
 
 
 ## Notices as announcements
