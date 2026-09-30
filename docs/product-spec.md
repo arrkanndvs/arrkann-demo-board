@@ -111,3 +111,7 @@ Portrait mode uses the extra vertical screen space for the schedule rather than 
 
 ## Customer/unit grouping
 The Demo Board gives the customer name its own column and larger type. Year/make/model is grouped with Stock # and VIN in the adjacent unit column. Year/make/model is at least as large as the stock number so the unit can be identified quickly from across the shop.
+
+
+## VIN readability
+VIN last 6 is displayed without a prefix, in bold high-contrast type. The Unit / Stock / VIN group has a visual divider and extra spacing before Demo Tech so technician assignments do not visually run into the stock number.
