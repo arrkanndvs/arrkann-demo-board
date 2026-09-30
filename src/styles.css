@@ -1587,8 +1587,8 @@ button, input, select { font: inherit; }
 }
 
 
-/* Recognition cycle page */
-.page-recognition {
+/* Notices cycle page */
+.page-notice {
   color: #ffe7a2 !important;
 }
 
@@ -1597,7 +1597,7 @@ button, input, select { font: inherit; }
   background: #fdd26e;
 }
 
-.recognition-page {
+.notice-page {
   grid-column: 1;
   grid-row: 1 / -1;
   min-width: 0;
@@ -1615,14 +1615,14 @@ button, input, select { font: inherit; }
   box-shadow: 0 10px 28px rgba(14,53,59,.10);
 }
 
-.recognition-page__content {
+.notice-page__content {
   width: min(1280px, 90%);
   margin: auto;
   padding: clamp(28px, 5vh, 64px) clamp(24px, 5vw, 72px);
   text-align: center;
 }
 
-.recognition-page__eyebrow {
+.notice-page__eyebrow {
   display: inline-block;
   margin-bottom: 18px;
   padding: 7px 13px;
@@ -1635,7 +1635,7 @@ button, input, select { font: inherit; }
   text-transform: uppercase;
 }
 
-.recognition-page h2 {
+.notice-page h2 {
   margin: 0;
   color: var(--night-sky);
   font-size: clamp(48px, 6vw, 96px);
@@ -1644,7 +1644,7 @@ button, input, select { font: inherit; }
   letter-spacing: -.025em;
 }
 
-.recognition-page__rich-text {
+.notice-page__rich-text {
   max-width: 1100px;
   margin: clamp(24px, 4vh, 46px) auto 0;
   color: #29454a;
@@ -1653,30 +1653,30 @@ button, input, select { font: inherit; }
   line-height: 1.28;
 }
 
-.recognition-page__rich-text p {
+.notice-page__rich-text p {
   margin: .45em 0;
 }
 
-.recognition-page__rich-text strong,
-.recognition-page__rich-text b {
+.notice-page__rich-text strong,
+.notice-page__rich-text b {
   color: var(--night-sky);
   font-weight: 900;
 }
 
-.recognition-page__rich-text em,
-.recognition-page__rich-text i {
+.notice-page__rich-text em,
+.notice-page__rich-text i {
   color: #725600;
 }
 
-.recognition-page__rich-text ul,
-.recognition-page__rich-text ol {
+.notice-page__rich-text ul,
+.notice-page__rich-text ol {
   display: inline-block;
   margin: .5em auto;
   padding-left: 1.3em;
   text-align: left;
 }
 
-.recognition-page__rich-text blockquote {
+.notice-page__rich-text blockquote {
   margin: .7em auto 0;
   padding: .55em .8em;
   max-width: 960px;
@@ -1687,7 +1687,7 @@ button, input, select { font: inherit; }
   text-align: left;
 }
 
-.recognition-page__footer {
+.notice-page__footer {
   display: flex;
   justify-content: space-between;
   gap: 18px;
@@ -1699,33 +1699,89 @@ button, input, select { font: inherit; }
   letter-spacing: .035em;
 }
 
-.board-shell--portrait .recognition-page__content {
+.board-shell--portrait .notice-page__content {
   width: min(92%, 1050px);
 }
 
-.board-shell--portrait .recognition-page h2 {
+.board-shell--portrait .notice-page h2 {
   font-size: clamp(52px, 7vw, 108px);
 }
 
-.board-shell--portrait .recognition-page__rich-text {
+.board-shell--portrait .notice-page__rich-text {
   font-size: clamp(26px, 3vw, 46px);
 }
 
 @media (max-width: 850px) {
-  .recognition-page {
+  .notice-page {
     min-height: 640px;
   }
 
-  .recognition-page__content {
+  .notice-page__content {
     width: 94%;
     padding: 28px 18px;
   }
 
-  .recognition-page h2 {
+  .notice-page h2 {
     font-size: clamp(42px, 10vw, 66px);
   }
 
-  .recognition-page__rich-text {
+  .notice-page__rich-text {
     font-size: clamp(21px, 5vw, 30px);
+  }
+}
+
+
+/* KPI page after moving announcements into Notices */
+.huddle-screen--landscape .huddle-screen__body {
+  grid-template-columns: minmax(0, 1.45fr) minmax(420px, .85fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.huddle-screen--landscape .huddle-screen__card--service {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.huddle-screen--landscape .huddle-screen__card--parts {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 0;
+}
+
+.huddle-screen--landscape .huddle-screen__metrics--parts {
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.huddle-screen--landscape .huddle-screen__metrics--parts > div {
+  padding: 16px 18px;
+}
+
+.huddle-screen--landscape .huddle-screen__metrics--parts strong {
+  font-size: clamp(24px, 2.2vw, 38px);
+}
+
+.huddle-screen--portrait .huddle-screen__body {
+  grid-template-rows: auto auto;
+}
+
+@media (max-width: 1200px) and (min-width: 851px) {
+  .huddle-screen--landscape .huddle-screen__body {
+    grid-template-columns: minmax(0, 1.25fr) minmax(350px, .9fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .huddle-screen--landscape .huddle-screen__metrics--parts {
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .huddle-screen--landscape .huddle-screen__metrics--parts > div {
+    padding: 12px 14px;
+  }
+
+  .huddle-screen--landscape .huddle-screen__metrics--parts strong {
+    font-size: 24px;
   }
 }
