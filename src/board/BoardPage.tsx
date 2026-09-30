@@ -6,21 +6,6 @@ const TARGET_DEMOS_PER_PAGE = 9;
 const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
 
-const morningHuddle = {
-  workDaysInMonth: 21,
-  workDaysRemaining: 2,
-  scheduledTechs: 5.5,
-  averageBillingRate: 145,
-  service: {
-    actualGp: 75033,
-    budgetGp: 88963,
-  },
-  parts: {
-    actualGp: 24561,
-    budgetGp: 20542,
-  },
-};
-
 type DemoGroup = {
   key: string;
   date: Date;
@@ -77,18 +62,6 @@ function sameDay(a: Date, b: Date) {
     && a.getDate() === b.getDate();
 }
 
-function formatCurrency(value: number) {
-  return value.toLocaleString([], {
-    style: "currency",
-    currency: "CAD",
-    maximumFractionDigits: 0,
-  });
-}
-
-function budgetPercent(actual: number, budget: number) {
-  return budget > 0 ? Math.round((actual / budget) * 100) : 0;
-}
-
 function formatTime(date: Date) {
   return date.toLocaleTimeString([], {
     hour: "numeric",
@@ -116,6 +89,20 @@ function formatDay(date: Date) {
     month: "short",
     day: "numeric",
   }).toUpperCase();
+}
+
+function formatNextDemoDate(date: Date) {
+  const dayLabel = formatDay(date);
+  const dateLabel = date.toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+  }).toUpperCase();
+
+  if (dayLabel === "TODAY" || dayLabel === "TOMORROW") {
+    return `${dayLabel} · ${dateLabel}`;
+  }
+
+  return dayLabel;
 }
 
 function dateKey(date: Date) {
@@ -205,6 +192,7 @@ export function BoardPage() {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
     return requestedLayout === "portrait" ? "portrait" : "landscape";
   });
+
   const todayStart = startOfToday();
   const now = new Date();
 
@@ -220,26 +208,19 @@ export function BoardPage() {
   const activePage = pages[pageIndex] ?? pages[0] ?? [];
   const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
   const pageDuration = pageIndex === 0 ? FIRST_PAGE_DURATION_MS : OTHER_PAGE_DURATION_MS;
-
   const upcomingRisk = upcoming.filter((d) => overallStatus(d) === "at-risk").length;
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
-  const servicePercent = budgetPercent(morningHuddle.service.actualGp, morningHuddle.service.budgetGp);
-  const serviceRemaining = Math.max(0, morningHuddle.service.budgetGp - morningHuddle.service.actualGp);
-  const serviceHoursRequired = morningHuddle.averageBillingRate > 0
-    ? serviceRemaining / morningHuddle.averageBillingRate
-    : 0;
-  const remainingTechDays = morningHuddle.workDaysRemaining * morningHuddle.scheduledTechs;
-  const serviceHoursPerTechDay = remainingTechDays > 0
-    ? serviceHoursRequired / remainingTechDays
-    : 0;
-  const partsPercent = budgetPercent(morningHuddle.parts.actualGp, morningHuddle.parts.budgetGp);
-  const partsDifference = morningHuddle.parts.actualGp - morningHuddle.parts.budgetGp;
 
   function changeLayout(nextLayout: "landscape" | "portrait") {
     setLayout(nextLayout);
     const url = new URL(window.location.href);
+    url.searchParams.set("view", "board");
     url.searchParams.set("layout", nextLayout);
     window.history.replaceState({}, "", url);
+  }
+
+  function goToHuddle() {
+    window.location.assign(`/?view=huddle&layout=${layout}`);
   }
 
   useEffect(() => {
@@ -256,6 +237,15 @@ export function BoardPage() {
     if (pageIndex >= pages.length) setPageIndex(0);
   }, [pageIndex, pages.length]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "2" || event.key === "ArrowRight") goToHuddle();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [layout]);
+
   return (
     <main className={`board-shell board-shell--${layout}`}>
       <header className="board-header">
@@ -270,6 +260,10 @@ export function BoardPage() {
         <div className="date-lockup">
           <div className="date-lockup__top">
             <strong>{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</strong>
+            <div className="display-toggle" aria-label="Display page">
+              <button type="button" className="display-toggle__button--active" aria-current="page">Board</button>
+              <button type="button" onClick={goToHuddle}>Huddle</button>
+            </div>
             <div className="orientation-toggle" aria-label="Board orientation">
               <button
                 type="button"
@@ -294,6 +288,7 @@ export function BoardPage() {
               ? <span>PAGE {pageIndex + 1} OF {pages.length} · {pageDemoCount} DEMOS</span>
               : <span>{upcoming.length} UPCOMING DEMOS</span>}
             {upcomingRisk > 0 && <span className="page-risk">● {upcomingRisk} AT RISK</span>}
+            <span>1 BOARD · 2 HUDDLE</span>
           </div>
         </div>
 
@@ -307,6 +302,25 @@ export function BoardPage() {
       </header>
 
       <div className="board-body">
+        <section className="next-card next-card--board">
+          {nextDemo ? <>
+            <div className="next-card__top">
+              <span className="eyebrow">Next Demo</span>
+              <span className="next-card__date">{formatNextDemoDate(nextDemo.scheduledAt)}</span>
+              <strong>{formatTime(nextDemo.scheduledAt)}</strong>
+            </div>
+            <div className="next-card__body">
+              <div className="next-card__unit">
+                <h3>{nextDemo.customer}</h3>
+                <p>{nextDemo.unit}</p>
+              </div>
+              <div className={`stage-chip stage-chip--${nextDemo.stage}`}>
+                {stageText(nextDemo.stage, nextDemo.pdiTech)}
+              </div>
+            </div>
+          </> : <p>No more demos scheduled.</p>}
+        </section>
+
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer / Unit</span><span>Stock / VIN</span><span>Demo Tech</span>
@@ -342,85 +356,6 @@ export function BoardPage() {
             </div>
           )}
         </section>
-
-        <aside className="side-panel">
-          <section className="next-card">
-            {nextDemo ? <>
-              <div className="next-card__top">
-                <span className="eyebrow">Next Demo</span>
-                <strong>{formatTime(nextDemo.scheduledAt)}</strong>
-              </div>
-              <div className="next-card__body">
-                <div className="next-card__unit">
-                  <h3>{nextDemo.customer}</h3>
-                  <p>{nextDemo.unit}</p>
-                </div>
-                <div className={`stage-chip stage-chip--${nextDemo.stage}`}>
-                  {stageText(nextDemo.stage, nextDemo.pdiTech)}
-                </div>
-              </div>
-            </> : <p>No more demos scheduled.</p>}
-          </section>
-
-          <section className="huddle-card">
-            <div className="huddle-heading">
-              <span className="eyebrow">Morning Huddle</span>
-              <span className="huddle-month">{new Date().toLocaleDateString([], { month: "long" }).toUpperCase()} MTD</span>
-            </div>
-
-            <div className="huddle-department">
-              <div className="huddle-department__header">
-                <strong>SERVICE</strong>
-                <span>{servicePercent}% TO BUDGET</span>
-              </div>
-              <div className="budget-progress" aria-label={`Service ${servicePercent}% to budget`}>
-                <span style={{ width: `${Math.min(servicePercent, 100)}%` }} />
-              </div>
-              <div className="huddle-metrics">
-                <span><small>GP</small><strong>{formatCurrency(morningHuddle.service.actualGp)}</strong></span>
-                <span><small>BUDGET</small><strong>{formatCurrency(morningHuddle.service.budgetGp)}</strong></span>
-                <span><small>REMAINING</small><strong>{formatCurrency(serviceRemaining)}</strong></span>
-              </div>
-              <div className="hours-target">
-                <strong>{serviceHoursPerTechDay.toFixed(1)}</strong>
-                <span>HRS / TECH / DAY</span>
-                <small>{Math.round(serviceHoursRequired)} collectable hrs remaining</small>
-              </div>
-              <div className="huddle-input-summary">
-                <span>{morningHuddle.workDaysRemaining} workdays left</span>
-                <span>{morningHuddle.scheduledTechs} techs</span>
-                <span>${morningHuddle.averageBillingRate}/hr</span>
-              </div>
-            </div>
-
-            <div className="huddle-department huddle-department--parts">
-              <div className="huddle-department__header">
-                <strong>PARTS</strong>
-                <span className={partsPercent >= 100 ? "budget-ahead" : ""}>{partsPercent}% TO BUDGET</span>
-              </div>
-              <div className="budget-progress budget-progress--parts" aria-label={`Parts ${partsPercent}% to budget`}>
-                <span style={{ width: `${Math.min(partsPercent, 100)}%` }} />
-              </div>
-              <div className="huddle-metrics">
-                <span><small>GP</small><strong>{formatCurrency(morningHuddle.parts.actualGp)}</strong></span>
-                <span><small>BUDGET</small><strong>{formatCurrency(morningHuddle.parts.budgetGp)}</strong></span>
-                <span>
-                  <small>{partsDifference >= 0 ? "AHEAD" : "REMAINING"}</small>
-                  <strong className={partsDifference >= 0 ? "budget-ahead" : ""}>{formatCurrency(Math.abs(partsDifference))}</strong>
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <section className="announcement-card">
-            <span className="eyebrow">Announcements</span>
-            <ul>
-              <li>Update stage as work moves through the shop.</li>
-              <li>Escalate blockers before demo time.</li>
-              <li>Final clean and protection before customer arrival.</li>
-            </ul>
-          </section>
-        </aside>
       </div>
     </main>
   );
