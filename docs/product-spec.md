@@ -103,3 +103,7 @@ A compact Landscape / Portrait toggle is available in the TV board header. Chang
 
 ## Next Demo banner
 The Demo Board keeps a compact Next Demo banner above the schedule. It displays the day/date as well as the time so staff can distinguish a 9:00 AM demo tomorrow from a 9:00 AM demo later in the week.
+
+
+## Portrait paging
+Portrait mode uses the extra vertical screen space for the schedule rather than leaving a large blank area. It targets up to 24 demos per page while keeping slightly larger rows and text. Landscape mode remains at 9 demos per page for across-the-shop readability.
