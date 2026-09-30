@@ -194,3 +194,77 @@ For a dealership display, active Notices are the union of:
 Corporate Notices must not require duplicate rows for every dealership.
 
 The dealership identifier should be a stable database key rather than a dealership name string so locations can be renamed without changing historical records.
+
+
+## Staff roles and derived workflow stage
+
+Before authenticated write APIs are implemented, the staff experience is split into a fast Shop/Technician workflow and an Admin/Management workspace.
+
+### Technician / Shop
+Technicians can:
+- view active Demo jobs for their dealership
+- update PDI status
+- update Service status
+- update Clean/Detail status
+- update ProPak status
+- update Sublet progress where appropriate
+- add or update a Job Note
+- add or update a Blocker / At Risk message
+
+Technicians do not create Demo records, reschedule demos, or change technician assignments.
+
+### Admin / Coordinator
+Admins can perform all Technician actions and can also:
+- create Demo records
+- change Demo dates/times
+- assign Demo Tech and PDI Tech
+- manage Sublets
+- create/edit dealership Notices
+- archive/cancel Demo records
+
+### Manager
+Managers can perform all Admin actions and can also:
+- manage KPI periods
+- manage dealership-level settings/permissions as those features are introduced
+
+Corporate Notice creation remains reserved for a corporate/admin-level permission.
+
+### Job Notes and Blockers
+All three dealership roles — Technician, Admin, and Manager — can add operational notes.
+
+Two note types are supported:
+- Job Note: informational; does not make the row At Risk
+- Blocker: operational risk; makes the Demo display At Risk/red
+
+Example Blocker:
+`Waiting parts — thermostat ETA 1:00 PM`
+
+Changes should capture who made the update and when.
+
+### PDI status
+PDI becomes an explicit work status with the same basic lifecycle as other operational work:
+- Not Started
+- In Progress
+- Complete
+
+### Derived Stage
+The Stage badge is calculated from the underlying work statuses rather than manually maintained by staff.
+
+Derived display rules:
+- **UNSCHEDULED**: no PDI technician/work assignment is ready to proceed
+- **NEXT: [PDI Tech]**: assigned and PDI has not started
+- **PDI: [PDI Tech]**: PDI is In Progress
+- **READY FOR DETAIL**: PDI is Complete and Clean/Detail has not started
+- **IN DETAIL**: Clean/Detail is In Progress
+- **COMPLETE**: every required work stream is Complete or N/A
+
+A Demo becomes **COMPLETE** only when:
+- PDI is Complete
+- Service is Complete or N/A
+- Clean/Detail is Complete or N/A
+- ProPak is Complete or N/A
+- every required Sublet is Complete
+
+If no Sublet exists, the Sublet requirement is automatically satisfied.
+
+The UI should update the displayed Stage immediately when one of these statuses changes. Staff normally edit the work statuses, not the Stage badge itself.
