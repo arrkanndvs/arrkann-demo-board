@@ -11,7 +11,7 @@ export function StaffPage() {
         </div>
         <div className="board-links">
           <a className="board-link" href="/?view=board&layout=landscape">Demo Board</a>
-          <a className="board-link board-link--secondary" href="/?view=huddle&layout=landscape">Morning Huddle</a>
+          <a className="board-link board-link--secondary" href="/?view=kpis&layout=landscape">KPIs</a>
         </div>
       </header>
 
