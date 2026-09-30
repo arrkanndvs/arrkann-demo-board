@@ -110,6 +110,10 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
+function scheduledSlotKey(date: Date) {
+  return `${dateKey(date)}-${date.getHours()}-${date.getMinutes()}`;
+}
+
 function groupByDay(demos: DemoRecord[]) {
   return demos.reduce<DemoGroup[]>((acc, demo) => {
     const key = dateKey(demo.scheduledAt);
@@ -214,6 +218,9 @@ export function BoardPage() {
   const pageDuration = pageIndex === 0 ? FIRST_PAGE_DURATION_MS : OTHER_PAGE_DURATION_MS;
   const upcomingRisk = upcoming.filter((d) => overallStatus(d) === "at-risk").length;
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
+  const nextDemos = nextDemo
+    ? upcoming.filter((d) => scheduledSlotKey(d.scheduledAt) === scheduledSlotKey(nextDemo.scheduledAt))
+    : [];
 
   function changeLayout(nextLayout: "landscape" | "portrait") {
     setLayout(nextLayout);
@@ -308,19 +315,24 @@ export function BoardPage() {
       <div className="board-body">
         <section className="next-card next-card--board">
           {nextDemo ? <>
-            <div className="next-card__top">
-              <span className="eyebrow">Next Demo</span>
+            <div className="next-card__timing">
+              <span className="eyebrow">{nextDemos.length > 1 ? "Next Demos" : "Next Demo"}</span>
               <span className="next-card__date">{formatNextDemoDate(nextDemo.scheduledAt)}</span>
-              <strong>{formatTime(nextDemo.scheduledAt)}</strong>
+              <strong className="next-card__time">{formatTime(nextDemo.scheduledAt)}</strong>
+              {nextDemos.length > 1 && <small>{nextDemos.length} DEMOS AT THIS TIME</small>}
             </div>
-            <div className="next-card__body">
-              <div className="next-card__unit">
-                <h3>{nextDemo.customer}</h3>
-                <p>{nextDemo.unit}</p>
-              </div>
-              <div className={`stage-chip stage-chip--${nextDemo.stage}`}>
-                {stageText(nextDemo.stage, nextDemo.pdiTech)}
-              </div>
+            <div className="next-card__demos">
+              {nextDemos.map((demo) => (
+                <div className="next-card__demo" key={demo.id}>
+                  <div className="next-card__unit">
+                    <h3>{demo.customer}</h3>
+                    <p>{demo.unit}</p>
+                  </div>
+                  <div className={`stage-chip stage-chip--${demo.stage}`}>
+                    {stageText(demo.stage, demo.pdiTech)}
+                  </div>
+                </div>
+              ))}
             </div>
           </> : <p>No more demos scheduled.</p>}
         </section>
