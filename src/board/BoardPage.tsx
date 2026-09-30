@@ -158,11 +158,11 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
         <strong className="unit-name">{demo.unit}</strong>
         <span className="stock-meta">
           <strong>#{demo.stockNumber}</strong>
-          <small>•••{demo.vinLast6}</small>
+          <small className="vin-last6">{demo.vinLast6}</small>
         </span>
       </div>
-      <div>{demo.demoTech}</div>
-      <div>{demo.pdiTech}</div>
+      <div className="demo-tech-cell">{demo.demoTech}</div>
+      <div className="pdi-tech-cell">{demo.pdiTech}</div>
       <div className="work-cell" title={demo.service}>{workLabel(demo.service)}</div>
       <div className="work-cell" title={demo.detail}>{workLabel(demo.detail)}</div>
       <div className="work-cell" title={demo.protection}>{workLabel(demo.protection)}</div>
