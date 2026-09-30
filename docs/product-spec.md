@@ -115,3 +115,7 @@ The Demo Board gives the customer name its own column and larger type. Year/make
 
 ## VIN readability
 VIN last 6 is displayed without a prefix, in bold high-contrast type. The Unit / Stock / VIN group has a visual divider and extra spacing before Demo Tech so technician assignments do not visually run into the stock number.
+
+
+## Unit identification layout
+Year/make/model is the first line of the Unit / Stock / VIN column. Stock number and VIN are placed directly beneath it on the second line. A divider and extra spacing separate this block from Demo Tech so the technician assignment reads as a distinct column.
