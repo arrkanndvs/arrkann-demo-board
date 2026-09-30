@@ -199,6 +199,8 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
 
 export function BoardPage() {
   const [pageIndex, setPageIndex] = useState(0);
+  const requestedLayout = new URLSearchParams(window.location.search).get("layout");
+  const layout = requestedLayout === "portrait" ? "portrait" : "landscape";
   const todayStart = startOfToday();
   const now = new Date();
 
@@ -244,7 +246,7 @@ export function BoardPage() {
   }, [pageIndex, pages.length]);
 
   return (
-    <main className="board-shell">
+    <main className={`board-shell board-shell--${layout}`}>
       <header className="board-header">
         <div className="brand-lockup">
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
