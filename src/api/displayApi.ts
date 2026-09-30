@@ -1,0 +1,116 @@
+import type { DemoRecord, NoticeItem } from "../types";
+
+export interface DisplayKpi {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  workDaysInMonth: number | null;
+  workDaysRemaining: number | null;
+  scheduledTechs: number;
+  averageBillingRate: number;
+  service: {
+    actualGp: number;
+    budgetGp: number;
+  };
+  parts: {
+    actualGp: number;
+    budgetGp: number;
+  };
+  shopEfficiency: {
+    percent: number;
+  };
+  status: "draft" | "published" | "archived";
+}
+
+export interface DisplayBootstrap {
+  dealership: {
+    code: string;
+    name: string;
+    timezone: string;
+  };
+  settings: {
+    defaultLayout: "landscape" | "portrait";
+    boardFirstPageSeconds: number;
+    boardOtherPageSeconds: number;
+    noticeDisplaySeconds: number;
+    kpisEnabled: boolean;
+    noticesEnabled: boolean;
+  };
+  demos: DemoRecord[];
+  notices: Array<NoticeItem & {
+    displaySeconds?: number;
+    audienceScope?: "dealership" | "selected" | "corporate";
+  }>;
+  kpi: DisplayKpi | null;
+  generatedAt: string;
+}
+
+function parseLocalDate(value: string) {
+  return new Date(`${value}T00:00:00`);
+}
+
+function apiBaseUrl() {
+  const value = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  if (!value) throw new Error("VITE_API_BASE_URL is not configured");
+  return value.replace(/\/$/, "");
+}
+
+function dealershipCode() {
+  const queryCode = new URLSearchParams(window.location.search).get("dealership");
+  const configuredCode = import.meta.env.VITE_DEALERSHIP_CODE as string | undefined;
+  return (queryCode || configuredCode || "ACE").toUpperCase();
+}
+
+export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
+  const response = await fetch(
+    `${apiBaseUrl()}/api/display/bootstrap?dealership=${encodeURIComponent(dealershipCode())}`,
+    { cache: "no-store" },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Display API returned ${response.status}`);
+  }
+
+  const payload = await response.json() as Omit<DisplayBootstrap, "demos" | "notices"> & {
+    demos: Array<Omit<DemoRecord, "scheduledAt" | "sublet"> & {
+      scheduledAt: string;
+      sublet?: {
+        type: string;
+        status: "required" | "scheduled" | "complete";
+        scheduledAt?: string;
+      };
+    }>;
+    notices: Array<Omit<NoticeItem, "startDate" | "endDate"> & {
+      startDate: string;
+      endDate: string;
+      displaySeconds?: number;
+      audienceScope?: "dealership" | "selected" | "corporate";
+    }>;
+  };
+
+  return {
+    ...payload,
+    demos: payload.demos.map((demo) => ({
+      ...demo,
+      scheduledAt: new Date(demo.scheduledAt),
+      sublet: demo.sublet
+        ? {
+            ...demo.sublet,
+            scheduledAt: demo.sublet.scheduledAt ? new Date(demo.sublet.scheduledAt) : undefined,
+          }
+        : undefined,
+    })),
+    notices: payload.notices.map((notice) => ({
+      ...notice,
+      startDate: parseLocalDate(notice.startDate),
+      endDate: parseLocalDate(notice.endDate),
+    })),
+  };
+}
+
+export function formatPeriodDate(value: string) {
+  return parseLocalDate(value).toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+  });
+}
