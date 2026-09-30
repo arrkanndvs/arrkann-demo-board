@@ -127,3 +127,7 @@ If two or more demos share the same next scheduled date and time, the Next Demo 
 
 ## Stock and VIN labels
 The unit identification line uses explicit labels for faster recognition: `Stk 18627` and `VIN# A10284`.
+
+
+## Next Demo readability
+The Next Demo banner uses three clearly separated zones: label/count, date and time, and demo/customer details. Date and time are equal-size high-priority text with dedicated spacing so they cannot overlap. Customer and unit information occupy their own area, with the stage badge right-justified.
