@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 import { mockDemos } from "../data/mockDemos";
 import { mockNoticeItems } from "../data/mockNotices";
 import type { DemoRecord, DemoStage, OverallStatus, NoticeItem, WorkStatus } from "../types";
@@ -181,10 +182,12 @@ function NoticeSlide({
   item,
   index,
   total,
+  durationMs,
 }: {
   item: NoticeItem;
   index: number;
   total: number;
+  durationMs: number;
 }) {
   return (
     <section className="notice-page">
@@ -198,7 +201,7 @@ function NoticeSlide({
       </div>
       <div className="notice-page__footer">
         <span>{total > 1 ? `Notice ${index + 1} of ${total}` : "Team Notice"}</span>
-        <span>Auto-advances in {NOTICE_DURATION_MS / 1000} seconds</span>
+        <span>Auto-advances in {durationMs / 1000} seconds</span>
       </div>
     </section>
   );
@@ -251,6 +254,7 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
 
 export function BoardPage() {
   const [pageIndex, setPageIndex] = useState(0);
+  const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
     return requestedLayout === "portrait" ? "portrait" : "landscape";
@@ -258,20 +262,26 @@ export function BoardPage() {
 
   const todayStart = startOfToday();
   const now = new Date();
+  const demos = displayData?.demos ?? mockDemos;
+  const noticeItems = displayData?.notices ?? mockNoticeItems;
+  const dealershipName = displayData?.dealership.name.toUpperCase() ?? "CALGARY EAST";
+  const firstPageDurationMs = (displayData?.settings.boardFirstPageSeconds ?? FIRST_PAGE_DURATION_MS / 1000) * 1000;
+  const otherPageDurationMs = (displayData?.settings.boardOtherPageSeconds ?? OTHER_PAGE_DURATION_MS / 1000) * 1000;
+  const defaultNoticeDurationMs = (displayData?.settings.noticeDisplaySeconds ?? NOTICE_DURATION_MS / 1000) * 1000;
 
   const upcoming = useMemo(
-    () => [...mockDemos]
+    () => [...demos]
       .filter((d) => d.scheduledAt >= todayStart)
       .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime()),
-    [todayStart.getTime()],
+    [demos, todayStart.getTime()],
   );
 
   const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
   const targetDemosPerPage = layout === "portrait" ? PORTRAIT_DEMOS_PER_PAGE : LANDSCAPE_DEMOS_PER_PAGE;
   const pages = useMemo(() => paginateGroups(groups, targetDemosPerPage), [groups, targetDemosPerPage]);
   const activeNotices = useMemo(
-    () => mockNoticeItems.filter((item) => isNoticeActive(item, todayStart)),
-    [todayStart.getTime()],
+    () => noticeItems.filter((item) => isNoticeActive(item, todayStart)),
+    [noticeItems, todayStart.getTime()],
   );
   const boardPageCount = pages.length;
   const cycleSlideCount = boardPageCount + activeNotices.length;
@@ -280,16 +290,40 @@ export function BoardPage() {
   const activeNotice = noticeIndex >= 0 ? activeNotices[noticeIndex] : undefined;
   const activePage = isNoticeSlide ? [] : (pages[pageIndex] ?? pages[0] ?? []);
   const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
+  const noticeDurationMs = activeNotice && "displaySeconds" in activeNotice && activeNotice.displaySeconds
+    ? activeNotice.displaySeconds * 1000
+    : defaultNoticeDurationMs;
   const pageDuration = isNoticeSlide
-    ? NOTICE_DURATION_MS
+    ? noticeDurationMs
     : pageIndex === 0
-      ? FIRST_PAGE_DURATION_MS
-      : OTHER_PAGE_DURATION_MS;
+      ? firstPageDurationMs
+      : otherPageDurationMs;
   const upcomingRisk = upcoming.filter((d) => overallStatus(d) === "at-risk").length;
   const nextDemo = upcoming.find((d) => d.scheduledAt >= now);
   const nextDemos = nextDemo
     ? upcoming.filter((d) => scheduledSlotKey(d.scheduledAt) === scheduledSlotKey(nextDemo.scheduledAt))
     : [];
+
+  useEffect(() => {
+    let mounted = true;
+
+    const refresh = async () => {
+      try {
+        const data = await loadDisplayBootstrap();
+        if (mounted) setDisplayData(data);
+      } catch (error) {
+        console.error("Unable to refresh display data; using local fallback data.", error);
+      }
+    };
+
+    void refresh();
+    const timer = window.setInterval(refresh, 60_000);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   function changeLayout(nextLayout: "landscape" | "portrait") {
     setLayout(nextLayout);
@@ -337,7 +371,7 @@ export function BoardPage() {
         <div className="brand-lockup">
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
           <div>
-            <span>CALGARY EAST</span>
+            <span>{dealershipName}</span>
             <h1>{isNoticeSlide ? "NOTICES" : "DEMO / DELIVERY BOARD"}</h1>
           </div>
         </div>
@@ -397,6 +431,7 @@ export function BoardPage() {
             item={activeNotice}
             index={noticeIndex}
             total={activeNotices.length}
+            durationMs={noticeDurationMs}
           />
         ) : <>
         <section className="next-card next-card--board">
