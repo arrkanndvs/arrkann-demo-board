@@ -166,3 +166,7 @@ Example uses include birthdays, work anniversaries, customer-review callouts, an
 
 ## Notices as announcements
 Notices are also the home for general announcements, replacing the Team Notes area that previously lived on the KPI page. A notice can be a birthday, anniversary, employee/customer recognition item, review callout, safety reminder, general shop announcement, or other dated message. Only notices whose inclusive start/end date range contains the current date enter the display cycle.
+
+
+## Shop efficiency KPI
+The KPI page includes an Average Shop Efficiency metric with an explicit reporting period. Initial mock display: **Average Shop Efficiency — For Period Sep 1–Sep 29: 63%**. The percentage and period will become editable/persistent when KPI data is connected to the staff app and Neon.
