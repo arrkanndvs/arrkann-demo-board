@@ -290,8 +290,11 @@ export function BoardPage() {
   const activeNotice = noticeIndex >= 0 ? activeNotices[noticeIndex] : undefined;
   const activePage = isNoticeSlide ? [] : (pages[pageIndex] ?? pages[0] ?? []);
   const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
-  const noticeDurationMs = activeNotice && "displaySeconds" in activeNotice && activeNotice.displaySeconds
-    ? activeNotice.displaySeconds * 1000
+  const activeNoticeDisplaySeconds = activeNotice && "displaySeconds" in activeNotice
+    ? Number(activeNotice.displaySeconds ?? 0)
+    : 0;
+  const noticeDurationMs = activeNoticeDisplaySeconds > 0
+    ? activeNoticeDisplaySeconds * 1000
     : defaultNoticeDurationMs;
   const pageDuration = isNoticeSlide
     ? noticeDurationMs
