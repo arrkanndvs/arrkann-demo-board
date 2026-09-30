@@ -1338,3 +1338,47 @@ button, input, select { font: inherit; }
     font-size: 15px;
   }
 }
+
+
+/* Keep Next Demo day/date on two explicit lines; avoid inherited ellipsis rules. */
+.next-card__date-block {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  overflow: visible;
+}
+
+.next-card__day {
+  display: block;
+  overflow: visible;
+  color: #5e4700;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.next-card__calendar-date {
+  display: block;
+  overflow: visible;
+  color: #7a641f;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  line-height: 1;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+@media (max-width: 1050px) {
+  .next-card__day {
+    font-size: 21px;
+  }
+
+  .next-card__calendar-date {
+    font-size: 13px;
+  }
+}
