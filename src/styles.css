@@ -1382,3 +1382,59 @@ button, input, select { font: inherit; }
     font-size: 21px;
   }
 }
+
+
+/* Responsive landscape column distribution
+   Give the unit block first claim on extra horizontal space so long make/model
+   names stay readable instead of leaving unused width in the trailing columns. */
+.board-shell--landscape .board-grid--header,
+.board-shell--landscape .demo-row {
+  grid-template-columns:
+    minmax(70px, .50fr)
+    minmax(160px, 1.05fr)
+    minmax(360px, 3fr)
+    minmax(100px, .80fr)
+    minmax(90px, .70fr)
+    minmax(42px, .35fr)
+    minmax(48px, .40fr)
+    minmax(56px, .45fr)
+    minmax(130px, 1.10fr)
+    minmax(140px, 1.15fr);
+  column-gap: clamp(5px, .65vw, 12px);
+}
+
+@media (min-width: 1700px) {
+  .board-shell--landscape .board-grid--header,
+  .board-shell--landscape .demo-row {
+    grid-template-columns:
+      minmax(78px, .50fr)
+      minmax(190px, 1.05fr)
+      minmax(430px, 3.35fr)
+      minmax(112px, .80fr)
+      minmax(98px, .70fr)
+      minmax(48px, .35fr)
+      minmax(54px, .40fr)
+      minmax(62px, .45fr)
+      minmax(150px, 1.05fr)
+      minmax(150px, 1.05fr);
+    column-gap: clamp(7px, .7vw, 14px);
+  }
+}
+
+@media (max-width: 1350px) and (min-width: 851px) {
+  .board-shell--landscape .board-grid--header,
+  .board-shell--landscape .demo-row {
+    grid-template-columns:
+      66px
+      minmax(130px, .95fr)
+      minmax(275px, 2.7fr)
+      minmax(86px, .72fr)
+      minmax(70px, .60fr)
+      36px
+      40px
+      46px
+      minmax(105px, .90fr)
+      minmax(112px, .95fr);
+    column-gap: 4px;
+  }
+}
