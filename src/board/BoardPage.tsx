@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { mockDemos } from "../data/mockDemos";
-import { mockRecognitionItems } from "../data/mockRecognition";
-import type { DemoRecord, DemoStage, OverallStatus, RecognitionItem, WorkStatus } from "../types";
+import { mockNoticeItems } from "../data/mockNotices";
+import type { DemoRecord, DemoStage, OverallStatus, NoticeItem, WorkStatus } from "../types";
 
 const LANDSCAPE_DEMOS_PER_PAGE = 9;
 const PORTRAIT_DEMOS_PER_PAGE = 24;
 const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
-const RECOGNITION_DURATION_MS = 12000;
+const NOTICE_DURATION_MS = 12000;
 
 type DemoGroup = {
   key: string;
@@ -125,7 +125,7 @@ function groupByDay(demos: DemoRecord[]) {
   }, []);
 }
 
-function isRecognitionActive(item: RecognitionItem, today: Date) {
+function isNoticeActive(item: NoticeItem, today: Date) {
   const start = new Date(item.startDate);
   start.setHours(0, 0, 0, 0);
   const end = new Date(item.endDate);
@@ -133,7 +133,7 @@ function isRecognitionActive(item: RecognitionItem, today: Date) {
   return today >= start && today <= end;
 }
 
-function sanitizeRecognitionHtml(html: string) {
+function sanitizeNoticeHtml(html: string) {
   const template = document.createElement("template");
   template.innerHTML = html;
 
@@ -177,28 +177,28 @@ function paginateGroups(groups: DemoGroup[], targetDemosPerPage: number) {
   return pages;
 }
 
-function RecognitionSlide({
+function NoticeSlide({
   item,
   index,
   total,
 }: {
-  item: RecognitionItem;
+  item: NoticeItem;
   index: number;
   total: number;
 }) {
   return (
-    <section className="recognition-page">
-      <div className="recognition-page__content">
-        <span className="recognition-page__eyebrow">{item.label ?? "Team Recognition"}</span>
+    <section className="notice-page">
+      <div className="notice-page__content">
+        <span className="notice-page__eyebrow">{item.label ?? "Team Notice"}</span>
         <h2>{item.title}</h2>
         <div
-          className="recognition-page__rich-text"
-          dangerouslySetInnerHTML={{ __html: sanitizeRecognitionHtml(item.richTextHtml) }}
+          className="notice-page__rich-text"
+          dangerouslySetInnerHTML={{ __html: sanitizeNoticeHtml(item.richTextHtml) }}
         />
       </div>
-      <div className="recognition-page__footer">
-        <span>{total > 1 ? `Recognition ${index + 1} of ${total}` : "Team Recognition"}</span>
-        <span>Auto-advances in {RECOGNITION_DURATION_MS / 1000} seconds</span>
+      <div className="notice-page__footer">
+        <span>{total > 1 ? `Notice ${index + 1} of ${total}` : "Team Notice"}</span>
+        <span>Auto-advances in {NOTICE_DURATION_MS / 1000} seconds</span>
       </div>
     </section>
   );
@@ -269,19 +269,19 @@ export function BoardPage() {
   const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
   const targetDemosPerPage = layout === "portrait" ? PORTRAIT_DEMOS_PER_PAGE : LANDSCAPE_DEMOS_PER_PAGE;
   const pages = useMemo(() => paginateGroups(groups, targetDemosPerPage), [groups, targetDemosPerPage]);
-  const activeRecognitions = useMemo(
-    () => mockRecognitionItems.filter((item) => isRecognitionActive(item, todayStart)),
+  const activeNotices = useMemo(
+    () => mockNoticeItems.filter((item) => isNoticeActive(item, todayStart)),
     [todayStart.getTime()],
   );
   const boardPageCount = pages.length;
-  const cycleSlideCount = boardPageCount + activeRecognitions.length;
-  const isRecognitionSlide = activeRecognitions.length > 0 && pageIndex >= boardPageCount;
-  const recognitionIndex = isRecognitionSlide ? pageIndex - boardPageCount : -1;
-  const activeRecognition = recognitionIndex >= 0 ? activeRecognitions[recognitionIndex] : undefined;
-  const activePage = isRecognitionSlide ? [] : (pages[pageIndex] ?? pages[0] ?? []);
+  const cycleSlideCount = boardPageCount + activeNotices.length;
+  const isNoticeSlide = activeNotices.length > 0 && pageIndex >= boardPageCount;
+  const noticeIndex = isNoticeSlide ? pageIndex - boardPageCount : -1;
+  const activeNotice = noticeIndex >= 0 ? activeNotices[noticeIndex] : undefined;
+  const activePage = isNoticeSlide ? [] : (pages[pageIndex] ?? pages[0] ?? []);
   const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
-  const pageDuration = isRecognitionSlide
-    ? RECOGNITION_DURATION_MS
+  const pageDuration = isNoticeSlide
+    ? NOTICE_DURATION_MS
     : pageIndex === 0
       ? FIRST_PAGE_DURATION_MS
       : OTHER_PAGE_DURATION_MS;
@@ -299,8 +299,8 @@ export function BoardPage() {
     window.history.replaceState({}, "", url);
   }
 
-  function goToHuddle() {
-    window.location.assign(`/?view=huddle&layout=${layout}`);
+  function goToKpis() {
+    window.location.assign(`/?view=kpis&layout=${layout}`);
   }
 
   useEffect(() => {
@@ -324,7 +324,7 @@ export function BoardPage() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "2" || event.key === "ArrowRight") goToHuddle();
+      if (event.key === "2" || event.key === "ArrowRight") goToKpis();
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -338,7 +338,7 @@ export function BoardPage() {
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
           <div>
             <span>CALGARY EAST</span>
-            <h1>{isRecognitionSlide ? "TEAM RECOGNITION" : "DEMO / DELIVERY BOARD"}</h1>
+            <h1>{isNoticeSlide ? "NOTICES" : "DEMO / DELIVERY BOARD"}</h1>
           </div>
         </div>
 
@@ -347,7 +347,7 @@ export function BoardPage() {
             <strong>{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</strong>
             <div className="display-toggle" aria-label="Display page">
               <button type="button" className="display-toggle__button--active" aria-current="page">Board</button>
-              <button type="button" onClick={goToHuddle}>Huddle</button>
+              <button type="button" onClick={goToKpis}>KPIs</button>
             </div>
             <div className="orientation-toggle" aria-label="Board orientation">
               <button
@@ -369,16 +369,16 @@ export function BoardPage() {
             </div>
           </div>
           <div className="page-meta">
-            {isRecognitionSlide
-              ? <span>RECOGNITION {recognitionIndex + 1} OF {activeRecognitions.length}</span>
+            {isNoticeSlide
+              ? <span>NOTICE {noticeIndex + 1} OF {activeNotices.length}</span>
               : pages.length > 1
                 ? <span>BOARD PAGE {pageIndex + 1} OF {pages.length} · {pageDemoCount} DEMOS</span>
                 : <span>{upcoming.length} UPCOMING DEMOS</span>}
-            {!isRecognitionSlide && upcomingRisk > 0 && <span className="page-risk">● {upcomingRisk} AT RISK</span>}
-            {!isRecognitionSlide && activeRecognitions.length > 0 && (
-              <span className="page-recognition">★ {activeRecognitions.length} RECOGNITION</span>
+            {!isNoticeSlide && upcomingRisk > 0 && <span className="page-risk">● {upcomingRisk} AT RISK</span>}
+            {!isNoticeSlide && activeNotices.length > 0 && (
+              <span className="page-notice">★ {activeNotices.length} NOTICE</span>
             )}
-            <span>1 BOARD · 2 HUDDLE</span>
+            <span>1 BOARD · 2 KPIs</span>
           </div>
         </div>
 
@@ -392,11 +392,11 @@ export function BoardPage() {
       </header>
 
       <div className="board-body">
-        {isRecognitionSlide && activeRecognition ? (
-          <RecognitionSlide
-            item={activeRecognition}
-            index={recognitionIndex}
-            total={activeRecognitions.length}
+        {isNoticeSlide && activeNotice ? (
+          <NoticeSlide
+            item={activeNotice}
+            index={noticeIndex}
+            total={activeNotices.length}
           />
         ) : <>
         <section className="next-card next-card--board">
@@ -450,18 +450,18 @@ export function BoardPage() {
             <div className="page-footer">
               <div className="page-dots" aria-label="Display cycle">
                 {Array.from({ length: cycleSlideCount }).map((_, index) => {
-                  const recognitionDot = index >= boardPageCount;
+                  const noticeDot = index >= boardPageCount;
                   return (
                     <button
                       key={index}
                       type="button"
                       className={[
                         "page-dot",
-                        recognitionDot ? "page-dot--recognition" : "",
+                        noticeDot ? "page-dot--notice" : "",
                         index === pageIndex ? "page-dot--active" : "",
                       ].filter(Boolean).join(" ")}
-                      aria-label={recognitionDot
-                        ? `Show recognition ${index - boardPageCount + 1}`
+                      aria-label={noticeDot
+                        ? `Show notice ${index - boardPageCount + 1}`
                         : `Show board page ${index + 1}`}
                       onClick={() => setPageIndex(index)}
                     />
