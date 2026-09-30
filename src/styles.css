@@ -1004,3 +1004,79 @@ button, input, select { font: inherit; }
 .board-shell--portrait .stage-chip {
   font-size: 9px;
 }
+
+
+/* Next Demo supports multiple demos in the same scheduled time slot. */
+.board-shell .next-card--board {
+  grid-template-columns: 330px minmax(0, 1fr);
+}
+
+.next-card__timing {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.next-card__timing .eyebrow {
+  color: #725600;
+}
+
+.next-card__timing .next-card__date {
+  min-width: 0;
+}
+
+.next-card__time {
+  color: var(--night-sky);
+  font-size: 22px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.next-card__timing small {
+  grid-column: 1 / -1;
+  color: #7a641f;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .05em;
+}
+
+.next-card__demos {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 8px;
+}
+
+.next-card__demo {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(114,86,0,.22);
+}
+
+.next-card__demo .next-card__unit {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.next-card__demo .stage-chip {
+  margin-left: auto !important;
+  justify-self: end;
+  flex: 0 0 auto;
+}
+
+.board-shell--portrait .next-card--board {
+  grid-template-columns: 350px minmax(0, 1fr);
+}
+
+.board-shell--portrait .next-card__time {
+  font-size: 26px;
+}
+
+.board-shell--portrait .next-card__demos {
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+}
