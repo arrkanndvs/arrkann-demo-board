@@ -170,3 +170,27 @@ Notices are also the home for general announcements, replacing the Team Notes ar
 
 ## Shop efficiency KPI
 The KPI page includes an Average Shop Efficiency metric with an explicit reporting period. Initial mock display: **Average Shop Efficiency — For Period Sep 1–Sep 29: 63%**. The percentage and period will become editable/persistent when KPI data is connected to the staff app and Neon.
+
+
+## Multi-dealership data ownership
+The application is initially being piloted at Calgary East, but the data model must support rollout to multiple ArrKann dealerships without redesigning the core schema.
+
+Every operational record that belongs to a location must carry a dealership identifier:
+- Demo records: required dealership assignment
+- KPI records: required dealership assignment
+- Staff/user access: dealership-aware, with support for future users who can access more than one dealership
+- Notices: may be dealership-specific or ArrKann corporate
+
+A dealership display must only load Demo and KPI records for its own dealership.
+
+Notices use an explicit audience scope:
+- Dealership: visible only to the assigned dealership
+- Corporate: visible to every active ArrKann dealership
+
+For a dealership display, active Notices are the union of:
+1. corporate Notices whose date range includes today; and
+2. that dealership's own Notices whose date range includes today.
+
+Corporate Notices must not require duplicate rows for every dealership.
+
+The dealership identifier should be a stable database key rather than a dealership name string so locations can be renamed without changing historical records.
