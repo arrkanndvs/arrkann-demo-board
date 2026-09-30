@@ -637,6 +637,45 @@ button, input, select { font: inherit; }
   height: 100%;
 }
 
+.board-shell--portrait .board-grid--header,
+.board-shell--portrait .demo-row {
+  display: grid;
+  grid-template-columns: 62px minmax(180px, 1.9fr) 78px 54px 54px 32px 36px 42px 92px minmax(102px, 1fr);
+  gap: 3px;
+}
+
+.board-shell--portrait .board-grid--header {
+  height: 30px;
+}
+
+.board-shell--portrait .demo-row {
+  min-height: 44px;
+}
+
+.board-shell--portrait .demo-row > div:nth-child(n+4):nth-child(-n+9) {
+  display: block;
+}
+
+.board-shell--portrait .unit-cell {
+  grid-column: auto;
+  grid-row: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.board-shell--portrait .stock-cell {
+  grid-column: auto;
+}
+
+.board-shell--portrait .stage-chip {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.board-shell--portrait .work-cell {
+  text-align: center;
+}
+
 .board-shell--portrait .side-panel {
   display: contents;
 }
