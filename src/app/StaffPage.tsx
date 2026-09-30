@@ -9,7 +9,10 @@ export function StaffPage() {
           <h1>Demo Management</h1>
           <p>Initial staff workspace scaffold. Editing will be connected to Neon in a later PR.</p>
         </div>
-        <a className="board-link" href="/board">Open TV Board</a>
+        <div className="board-links">
+          <a className="board-link" href="/board?layout=landscape">Landscape Board</a>
+          <a className="board-link board-link--secondary" href="/board?layout=portrait">Portrait Board</a>
+        </div>
       </header>
 
       <section className="staff-card">
