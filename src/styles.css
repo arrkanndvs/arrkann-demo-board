@@ -1525,3 +1525,63 @@ button, input, select { font: inherit; }
     padding-left: 14px;
   }
 }
+
+
+/* Responsive landscape Huddle layout
+   Keep the Parts KPI card complete and visible above Team Notes. */
+.huddle-screen--landscape .huddle-screen__body {
+  grid-template-rows: minmax(0, 1.08fr) minmax(0, .92fr);
+}
+
+.huddle-screen--landscape .huddle-screen__card--parts {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.huddle-screen--landscape .huddle-screen__metrics--parts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.huddle-screen--landscape .huddle-screen__metrics--parts > div {
+  padding: 12px 13px;
+}
+
+.huddle-screen--landscape .huddle-screen__metrics--parts strong {
+  font-size: clamp(18px, 1.65vw, 28px);
+}
+
+.huddle-screen--landscape .huddle-screen__announcements {
+  min-height: 0;
+}
+
+@media (max-width: 1200px) and (min-width: 851px) {
+  .huddle-screen--landscape .huddle-screen__body {
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr);
+    grid-template-rows: minmax(0, 1.12fr) minmax(0, .88fr);
+  }
+
+  .huddle-screen--landscape .huddle-screen__card {
+    padding: 16px;
+  }
+
+  .huddle-screen--landscape .huddle-screen__metrics--parts {
+    gap: 7px;
+    margin-top: 12px;
+  }
+
+  .huddle-screen--landscape .huddle-screen__metrics--parts > div {
+    padding: 9px 10px;
+  }
+
+  .huddle-screen--landscape .huddle-screen__metrics--parts strong {
+    font-size: 18px;
+  }
+
+  .huddle-screen--landscape .huddle-screen__announcements li {
+    margin: 10px 0;
+    font-size: 14px;
+  }
+}
