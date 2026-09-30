@@ -8,8 +8,8 @@ Designed for a 40-inch, 16:9, 1080p display viewed from across the shop.
 
 Visible fields:
 - Demo time
-- Customer
-- Year / make / model
+- Customer name, emphasized for distance readability
+- Year / make / model grouped with Stock # and VIN
 - Stock #
 - VIN last 6
 - Demo Tech
@@ -107,3 +107,7 @@ The Demo Board keeps a compact Next Demo banner above the schedule. It displays 
 
 ## Portrait paging
 Portrait mode uses the extra vertical screen space for the schedule rather than leaving a large blank area. It targets up to 24 demos per page while keeping slightly larger rows and text. Landscape mode remains at 9 demos per page for across-the-shop readability.
+
+
+## Customer/unit grouping
+The Demo Board gives the customer name its own column and larger type. Year/make/model is grouped with Stock # and VIN in the adjacent unit column. Year/make/model is at least as large as the stock number so the unit can be identified quickly from across the shop.
