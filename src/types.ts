@@ -27,7 +27,7 @@ export interface DemoRecord {
 }
 
 
-export interface RecognitionItem {
+export interface NoticeItem {
   id: string;
   startDate: Date;
   endDate: Date;
