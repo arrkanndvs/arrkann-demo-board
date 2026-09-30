@@ -102,3 +102,5 @@ The TV board supports explicit display layouts:
 - Portrait: /board?layout=portrait
 
 Portrait mode keeps the full demo schedule across the screen and moves Next Demo, Morning Huddle, and Announcements into a horizontal card row beneath it. The portrait layout can also be previewed on a landscape monitor.
+
+A compact Landscape / Portrait toggle is available in the TV board header. Changing it updates the URL so the selected layout can be bookmarked or used directly on the display device.
