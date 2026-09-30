@@ -6,9 +6,6 @@ import sanitizeHtml from "sanitize-html";
 const { Pool } = pg;
 
 const DATABASE_URL = process.env.DATABASE_URL;
-if (!DATABASE_URL) {
-  throw new Error("DATABASE_URL is required");
-}
 
 const PORT = Number(process.env.PORT || 10000);
 const DEFAULT_DEALERSHIP_CODE = (process.env.DEFAULT_DEALERSHIP_CODE || "ACE").toUpperCase();
@@ -19,12 +16,14 @@ const allowedOrigins = new Set(
     .filter(Boolean),
 );
 
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  max: 5,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
-});
+const pool = DATABASE_URL
+  ? new Pool({
+      connectionString: DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    })
+  : null;
 
 const allowedNoticeTags = [
   "p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "blockquote",
@@ -62,6 +61,12 @@ function dealershipCodeFromUrl(url) {
 }
 
 async function loadBootstrap(dealershipCode) {
+  if (!pool) {
+    const error = new Error("DATABASE_URL is not configured");
+    error.code = "DATABASE_NOT_CONFIGURED";
+    throw error;
+  }
+
   const client = await pool.connect();
 
   try {
@@ -286,12 +291,17 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
   if (req.method === "GET" && url.pathname === "/health") {
+    if (!pool) {
+      sendJson(res, 503, { ok: false, databaseConfigured: false });
+      return;
+    }
+
     try {
       await pool.query("SELECT 1");
-      sendJson(res, 200, { ok: true });
+      sendJson(res, 200, { ok: true, databaseConfigured: true });
     } catch (error) {
       console.error("Health check failed", error);
-      sendJson(res, 503, { ok: false });
+      sendJson(res, 503, { ok: false, databaseConfigured: true });
     }
     return;
   }
@@ -327,7 +337,7 @@ server.listen(PORT, "0.0.0.0", () => {
 
 async function shutdown() {
   server.close(async () => {
-    await pool.end();
+    if (pool) await pool.end();
     process.exit(0);
   });
 }
