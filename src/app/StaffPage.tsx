@@ -10,8 +10,8 @@ export function StaffPage() {
           <p>Initial staff workspace scaffold. Editing will be connected to Neon in a later PR.</p>
         </div>
         <div className="board-links">
-          <a className="board-link" href="/board?layout=landscape">Landscape Board</a>
-          <a className="board-link board-link--secondary" href="/board?layout=portrait">Portrait Board</a>
+          <a className="board-link" href="/?view=board&layout=landscape">Demo Board</a>
+          <a className="board-link board-link--secondary" href="/?view=huddle&layout=landscape">Morning Huddle</a>
         </div>
       </header>
 
