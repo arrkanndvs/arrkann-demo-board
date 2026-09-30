@@ -1,0 +1,52 @@
+# Display API
+
+The TV frontend no longer needs direct database credentials. It calls a small server-side API which reads Neon and returns only display-safe data for one dealership.
+
+## Current development services
+
+Frontend:
+- https://arrkann-demo-board.onrender.com
+
+API:
+- https://arrkann-demo-board-api.onrender.com
+
+Development dealership:
+- ACE — Calgary East
+
+## Endpoint
+
+`GET /api/display/bootstrap?dealership=ACE`
+
+Returns:
+- dealership identity/settings
+- upcoming Demo records for that dealership
+- latest KPI period for that dealership
+- active dealership/selected/corporate Notices visible to that dealership
+
+The API refreshes on the TV every 60 seconds.
+
+## Database role
+
+The API should connect as `demo_board_api`, a dedicated read-only Postgres role. It has SELECT access only to the display tables required by the endpoint.
+
+Do not use the Neon owner connection string in Render unless temporarily troubleshooting.
+
+## Render configuration
+
+The API service requires:
+- `DATABASE_URL` — Neon development connection string using role `demo_board_api`
+- `DEFAULT_DEALERSHIP_CODE=ACE`
+- `ALLOWED_ORIGINS=https://arrkann-demo-board.onrender.com`
+- `NODE_ENV=production`
+
+The frontend build uses:
+- `VITE_API_BASE_URL=https://arrkann-demo-board-api.onrender.com`
+- `VITE_DEALERSHIP_CODE=ACE`
+
+## Security boundary
+
+The React browser never receives Neon credentials.
+
+The display endpoint applies the dealership filter in SQL before returning data. Staff write APIs will require authentication and dealership authorization before they are added.
+
+The current display endpoint is intentionally read-only. User editing remains on mock/local UI until authenticated write endpoints are implemented.
