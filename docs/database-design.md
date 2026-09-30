@@ -42,12 +42,15 @@ Every Demo record has a required `dealership_id`.
 
 Times are stored as `timestamptz`; the dealership timezone is used for display. VIN storage remains limited to the last six characters.
 
-Workflow fields cover:
-- stage
-- service
-- clean
-- ProPak
-- blocker
+Workflow data covers:
+- PDI status
+- service status
+- clean/detail status
+- ProPak status
+- job notes
+- blockers
+
+The TV/API Stage badge is derived from these operational statuses rather than treated as an independently edited business state. A persisted stage column may remain temporarily for migration compatibility, but write APIs should not rely on users keeping it synchronized.
 
 Records use archive metadata rather than hard deletion.
 
@@ -121,3 +124,28 @@ Initial indexes are included for:
 
 ## Migration strategy
 The canonical schema is versioned in `db/migrations`. Development is migrated first. Production will only receive a migration after the development schema and API behavior have been validated.
+
+
+### demo_notes
+Operational notes should be stored as their own auditable records rather than a single overwritten text field.
+
+Suggested fields:
+- id
+- demo_id
+- note_type — `note` or `blocker`
+- body
+- is_active
+- created_at / created_by
+- updated_at / updated_by
+- resolved_at / resolved_by where appropriate
+
+Technicians, Admins, and Managers may create or update dealership Demo notes/blockers. Active Blockers drive the At Risk display treatment.
+
+### PDI status migration
+Before staff write endpoints are enabled, `demo_records` should gain an explicit `pdi_status` field using:
+- `not-started`
+- `in-progress`
+- `complete`
+- `na` only if a future workflow legitimately requires it
+
+Stage should then be calculated in the API/UI from PDI + Service + Clean + ProPak + Sublet state. This prevents contradictory states such as `READY FOR DETAIL` while PDI is still In Progress.
