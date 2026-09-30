@@ -851,3 +851,52 @@ button, input, select { font: inherit; }
   .huddle-screen__body,.huddle-screen--portrait .huddle-screen__body{height:auto;grid-template-columns:1fr;grid-template-rows:auto}
   .huddle-screen__card--service,.huddle-screen__card--parts,.huddle-screen__announcements{grid-column:1;grid-row:auto}
 }
+
+
+/* Portrait space utilization */
+.board-shell--portrait .board-grid--header {
+  height: 34px;
+  font-size: 10.5px;
+}
+
+.board-shell--portrait .day-divider {
+  height: 25px;
+  font-size: 12px;
+}
+
+.board-shell--portrait .day-divider span {
+  font-size: 9.5px;
+}
+
+.board-shell--portrait .demo-row {
+  min-height: 48px;
+  font-size: 12px;
+}
+
+.board-shell--portrait .time-cell {
+  font-size: 13px;
+}
+
+.board-shell--portrait .unit-cell strong {
+  font-size: 13px;
+}
+
+.board-shell--portrait .unit-cell span {
+  font-size: 11px;
+}
+
+.board-shell--portrait .stock-cell strong {
+  font-size: 15px;
+}
+
+.board-shell--portrait .stock-cell small {
+  font-size: 10px;
+}
+
+.board-shell--portrait .work-cell {
+  font-size: 18px;
+}
+
+.board-shell--portrait .stage-chip {
+  font-size: 9px;
+}
