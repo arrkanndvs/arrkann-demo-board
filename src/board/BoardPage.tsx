@@ -315,11 +315,13 @@ export function BoardPage() {
       <div className="board-body">
         <section className="next-card next-card--board">
           {nextDemo ? <>
-            <div className="next-card__timing">
+            <div className="next-card__label">
               <span className="eyebrow">{nextDemos.length > 1 ? "Next Demos" : "Next Demo"}</span>
+              {nextDemos.length > 1 && <small>{nextDemos.length} AT THIS TIME</small>}
+            </div>
+            <div className="next-card__when">
               <span className="next-card__date">{formatNextDemoDate(nextDemo.scheduledAt)}</span>
               <strong className="next-card__time">{formatTime(nextDemo.scheduledAt)}</strong>
-              {nextDemos.length > 1 && <small>{nextDemos.length} DEMOS AT THIS TIME</small>}
             </div>
             <div className="next-card__demos">
               {nextDemos.map((demo) => (
