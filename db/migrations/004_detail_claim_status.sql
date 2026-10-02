@@ -63,6 +63,10 @@ SELECT
 FROM demo_records
 WHERE archived_at IS NULL;
 
+GRANT UPDATE (detail_status, detail_claimed_by, detail_claimed_at)
+  ON demo_records
+  TO demo_board_staff;
+
 INSERT INTO schema_migrations (version, description)
 VALUES ('004', 'Explicit Detail claim/status for Ready for Detail and In Detail workflow');
 
