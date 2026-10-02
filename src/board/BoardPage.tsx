@@ -326,7 +326,7 @@ export function BoardPage() {
     };
 
     void refresh();
-    const timer = window.setInterval(refresh, 60_000);
+    const timer = window.setInterval(refresh, 15_000);
 
     return () => {
       mounted = false;
