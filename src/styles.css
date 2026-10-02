@@ -1872,3 +1872,248 @@ button, input, select { font: inherit; }
     font-size: 58px;
   }
 }
+
+
+/* Portrait board: preserve the complete operational grid at narrow CSS widths.
+   This intentionally overrides the generic mobile card layout when portrait mode
+   is explicitly selected, including browser zoom levels that make a 1080px TV
+   report a viewport below 850 CSS pixels. */
+@media (max-width: 1100px) {
+  .board-shell--portrait {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .board-shell--portrait .board-body {
+    height: calc(100vh - 78px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .board-shell--portrait .next-card--board {
+    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-areas:
+      "label when"
+      "demos demos";
+    column-gap: 14px;
+    row-gap: 8px;
+    min-height: 104px;
+    padding: 9px 12px;
+  }
+
+  .board-shell--portrait .next-card__label {
+    grid-area: label;
+    align-self: stretch;
+    padding-right: 10px;
+  }
+
+  .board-shell--portrait .next-card__when {
+    grid-area: when;
+    grid-template-columns: minmax(104px, 1fr) auto;
+    gap: 12px;
+    padding-right: 0;
+    border-right: 0;
+    overflow: hidden;
+  }
+
+  .board-shell--portrait .next-card__demos {
+    grid-area: demos;
+    min-width: 0;
+    padding-top: 6px;
+    border-top: 1px solid rgba(114,86,0,.18);
+  }
+
+  .board-shell--portrait .next-card__demo {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 4px 0;
+  }
+
+  .board-shell--portrait .next-card__demo .next-card__unit {
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+    overflow: hidden;
+  }
+
+  .board-shell--portrait .next-card--board h3,
+  .board-shell--portrait .next-card--board p {
+    min-width: 0;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .board-shell--portrait .next-card--board h3 {
+    font-size: 20px;
+  }
+
+  .board-shell--portrait .next-card--board p {
+    font-size: 13px;
+  }
+
+  .board-shell--portrait .next-card--board .stage-chip {
+    position: static;
+    justify-self: end;
+    align-self: center;
+    margin-left: 0 !important;
+    max-width: 118px;
+    padding: 6px 8px;
+    font-size: 8.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .board-shell--portrait .next-card__day,
+  .board-shell--portrait .next-card__calendar-date,
+  .board-shell--portrait .next-card__time {
+    font-size: 20px !important;
+  }
+
+  .board-shell--portrait .schedule-card {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .board-shell--portrait .board-grid--header,
+  .board-shell--portrait .demo-row {
+    width: 100%;
+    grid-template-columns:
+      minmax(52px, .58fr)
+      minmax(82px, .95fr)
+      minmax(160px, 2.15fr)
+      minmax(58px, .72fr)
+      minmax(52px, .64fr)
+      minmax(26px, .32fr)
+      minmax(30px, .36fr)
+      minmax(34px, .40fr)
+      minmax(70px, .82fr)
+      minmax(82px, .98fr);
+    column-gap: 2px;
+  }
+
+  .board-shell--portrait .board-grid--header {
+    display: grid;
+    height: 30px;
+    padding: 0 6px;
+    font-size: 8px;
+  }
+
+  .board-shell--portrait .demo-row {
+    min-height: 46px;
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  .board-shell--portrait .demo-row > div:nth-child(n+4):nth-child(-n+9) {
+    display: block;
+  }
+
+  .board-shell--portrait .time-cell,
+  .board-shell--portrait .customer-cell,
+  .board-shell--portrait .unit-stock-cell,
+  .board-shell--portrait .demo-tech-cell,
+  .board-shell--portrait .pdi-tech-cell,
+  .board-shell--portrait .work-cell,
+  .board-shell--portrait .sublet-cell,
+  .board-shell--portrait .stage-chip {
+    grid-column: auto;
+    grid-row: auto;
+    min-width: 0;
+  }
+
+  .board-shell--portrait .unit-stock-cell {
+    padding-right: 8px;
+  }
+
+  .board-shell--portrait .demo-tech-cell {
+    padding-left: 8px;
+  }
+
+  .board-shell--portrait .time-cell {
+    font-size: 10.5px;
+  }
+
+  .board-shell--portrait .customer-cell strong {
+    font-size: 13px;
+  }
+
+  .board-shell--portrait .unit-name,
+  .board-shell--portrait .stock-meta strong {
+    font-size: 11px;
+  }
+
+  .board-shell--portrait .stock-meta {
+    gap: 7px;
+  }
+
+  .board-shell--portrait .stock-meta .vin-last6 {
+    font-size: 11px;
+    letter-spacing: .02em;
+  }
+
+  .board-shell--portrait .work-cell {
+    display: block;
+    font-size: 16px;
+    text-align: center;
+  }
+
+  .board-shell--portrait .sublet-type {
+    font-size: 7px;
+  }
+
+  .board-shell--portrait .sublet-status,
+  .board-shell--portrait .sublet small {
+    font-size: 6.5px;
+  }
+
+  .board-shell--portrait .demo-row .stage-chip {
+    max-width: 100%;
+    padding: 4px 5px;
+    font-size: 7px;
+  }
+}
+
+@media (max-width: 850px) {
+  .board-shell--portrait .board-header {
+    height: 78px;
+    min-height: 78px;
+  }
+
+  .board-shell--portrait .board-body {
+    height: calc(100vh - 78px);
+  }
+
+  .board-shell--portrait .board-grid--header {
+    display: grid;
+  }
+
+  .board-shell--portrait .demo-row > div:nth-child(n+4):nth-child(-n+9) {
+    display: block;
+  }
+
+  .board-shell--portrait .unit-stock-cell,
+  .board-shell--portrait .customer-cell,
+  .board-shell--portrait .stage-chip {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .board-shell--portrait .board-grid--header,
+  .board-shell--portrait .demo-row {
+    grid-template-columns:
+      minmax(48px, .56fr)
+      minmax(72px, .92fr)
+      minmax(140px, 2.05fr)
+      minmax(50px, .68fr)
+      minmax(46px, .60fr)
+      minmax(24px, .30fr)
+      minmax(27px, .34fr)
+      minmax(30px, .38fr)
+      minmax(60px, .78fr)
+      minmax(72px, .94fr);
+  }
+}
