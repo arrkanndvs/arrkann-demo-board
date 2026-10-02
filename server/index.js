@@ -2,10 +2,13 @@ import http from "node:http";
 import { URL } from "node:url";
 import pg from "pg";
 import sanitizeHtml from "sanitize-html";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const { Pool } = pg;
 
 const DATABASE_URL = process.env.DATABASE_URL;
+const STAFF_DATABASE_URL = process.env.STAFF_DATABASE_URL;
+const NEON_AUTH_JWKS_URL = process.env.NEON_AUTH_JWKS_URL;
 
 const PORT = Number(process.env.PORT || 10000);
 const DEFAULT_DEALERSHIP_CODE = (process.env.DEFAULT_DEALERSHIP_CODE || "ACE").toUpperCase();
@@ -25,6 +28,19 @@ const pool = DATABASE_URL
     })
   : null;
 
+const staffPool = STAFF_DATABASE_URL
+  ? new Pool({
+      connectionString: STAFF_DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    })
+  : null;
+
+const authJwks = NEON_AUTH_JWKS_URL
+  ? createRemoteJWKSet(new URL(NEON_AUTH_JWKS_URL))
+  : null;
+
 const allowedNoticeTags = [
   "p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "blockquote",
 ];
@@ -40,8 +56,8 @@ function setCors(req, res) {
 
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   return true;
 }
 
@@ -50,6 +66,166 @@ function sendJson(res, status, body) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(body));
+}
+
+function bearerToken(req) {
+  const header = req.headers.authorization || "";
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  return match?.[1] || null;
+}
+
+async function verifyStaffToken(req) {
+  if (!authJwks) {
+    const error = new Error("Neon Auth JWKS is not configured");
+    error.code = "AUTH_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const token = bearerToken(req);
+  if (!token) {
+    const error = new Error("Authentication required");
+    error.code = "AUTH_REQUIRED";
+    throw error;
+  }
+
+  const { payload } = await jwtVerify(token, authJwks);
+  if (!payload.sub || typeof payload.sub !== "string") {
+    const error = new Error("Authenticated user id is missing");
+    error.code = "INVALID_TOKEN";
+    throw error;
+  }
+
+  return payload;
+}
+
+function permissionsForRole(role, globalRole) {
+  const corporate = globalRole === "corporate" || globalRole === "system-admin";
+  const manager = role === "manager" || corporate;
+  const admin = role === "admin" || manager;
+  const technician = role === "technician" || admin;
+
+  return {
+    shop: technician,
+    updatePdi: technician,
+    updateWorkItems: technician,
+    addNotesAndBlockers: technician,
+    manageDemos: admin,
+    manageAssignments: admin,
+    manageSublets: admin,
+    manageNotices: admin,
+    manageKpis: manager,
+    manageUsers: manager,
+    manageCorporateNotices: corporate,
+    multiDealership: corporate,
+  };
+}
+
+async function loadStaffIdentity(payload) {
+  if (!staffPool) {
+    const error = new Error("Staff database connection is not configured");
+    error.code = "STAFF_DATABASE_NOT_CONFIGURED";
+    throw error;
+  }
+
+  const authUserId = payload.sub;
+  const email = typeof payload.email === "string" ? payload.email : null;
+
+  const client = await staffPool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const userResult = await client.query(
+      `SELECT id, auth_user_id, email, display_name, global_role, is_active
+       FROM app_users
+       WHERE is_active = true
+         AND (
+           auth_user_id = $1
+           OR (
+             auth_user_id IS NULL
+             AND $2::text IS NOT NULL
+             AND lower(email) = lower($2)
+           )
+         )
+       ORDER BY CASE WHEN auth_user_id = $1 THEN 0 ELSE 1 END
+       LIMIT 1
+       FOR UPDATE`,
+      [authUserId, email],
+    );
+
+    if (userResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    const user = userResult.rows[0];
+
+    if (!user.auth_user_id) {
+      await client.query(
+        `UPDATE app_users
+         SET auth_user_id = $1,
+             last_seen_at = now(),
+             updated_at = now()
+         WHERE id = $2`,
+        [authUserId, user.id],
+      );
+      user.auth_user_id = authUserId;
+    } else {
+      await client.query(
+        `UPDATE app_users
+         SET last_seen_at = now(),
+             updated_at = now()
+         WHERE id = $1`,
+        [user.id],
+      );
+    }
+
+    let accessResult;
+    if (user.global_role === "corporate" || user.global_role === "system-admin") {
+      accessResult = await client.query(
+        `SELECT d.id AS dealership_id, d.code, d.name, 'manager'::text AS access_role
+         FROM dealerships d
+         WHERE d.is_active = true
+         ORDER BY d.name`,
+      );
+    } else {
+      accessResult = await client.query(
+        `SELECT d.id AS dealership_id, d.code, d.name, uda.access_role
+         FROM user_dealership_access uda
+         JOIN dealerships d ON d.id = uda.dealership_id
+         WHERE uda.user_id = $1
+           AND d.is_active = true
+         ORDER BY d.name`,
+        [user.id],
+      );
+    }
+
+    await client.query("COMMIT");
+
+    const dealerships = accessResult.rows.map((row) => ({
+      id: row.dealership_id,
+      code: row.code,
+      name: row.name,
+      role: row.access_role,
+      permissions: permissionsForRole(row.access_role, user.global_role),
+    }));
+
+    return {
+      id: user.id,
+      email: user.email || email,
+      displayName: user.display_name,
+      globalRole: user.global_role,
+      dealerships,
+    };
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function dealershipCodeFromUrl(url) {
@@ -402,6 +578,37 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/staff/me") {
+    try {
+      const payload = await verifyStaffToken(req);
+      const identity = await loadStaffIdentity(payload);
+
+      if (!identity) {
+        sendJson(res, 403, {
+          error: "Your sign-in is valid, but this account has not been granted Demo Board access.",
+          code: "NOT_AUTHORIZED",
+        });
+        return;
+      }
+
+      sendJson(res, 200, identity);
+    } catch (error) {
+      if (error?.code === "AUTH_REQUIRED") {
+        sendJson(res, 401, { error: "Authentication required", code: error.code });
+        return;
+      }
+      if (error?.code === "AUTH_NOT_CONFIGURED" || error?.code === "STAFF_DATABASE_NOT_CONFIGURED") {
+        console.error("Staff auth is not configured", error);
+        sendJson(res, 503, { error: "Staff authentication is not configured", code: error.code });
+        return;
+      }
+
+      console.error("Staff identity request failed", error);
+      sendJson(res, 401, { error: "Invalid or expired authentication", code: "INVALID_AUTH" });
+    }
+    return;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/display/bootstrap") {
     const dealershipCode = dealershipCodeFromUrl(url);
 
@@ -434,6 +641,7 @@ server.listen(PORT, "0.0.0.0", () => {
 async function shutdown() {
   server.close(async () => {
     if (pool) await pool.end();
+    if (staffPool) await staffPool.end();
     process.exit(0);
   });
 }
