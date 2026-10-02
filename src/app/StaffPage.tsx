@@ -10,6 +10,7 @@ import {
   createDemo,
   resolveDemoNote,
   updateDemoRecord,
+  updateDetailStatus,
   updatePdiStatus,
   updateSubletStatus,
   updateWorkItemStatus,
@@ -19,7 +20,7 @@ import {
   protectionCatalog,
   type DemoWorkCategory,
 } from "../data/workCatalog";
-import type { DemoRecord, SubletStatus, WorkStatus } from "../types";
+import type { DemoRecord, DetailStatus, SubletStatus, WorkStatus } from "../types";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
 type NoteKind = "note" | "blocker";
@@ -27,6 +28,7 @@ type NoteKind = "note" | "blocker";
 export interface StaffPermissions {
   shop: boolean;
   updatePdi: boolean;
+  updateDetail: boolean;
   updateWorkItems: boolean;
   updateSublets: boolean;
   addNotesAndBlockers: boolean;
@@ -71,6 +73,7 @@ interface StaffWorkItem {
 
 interface StaffDemo extends Omit<DemoRecord, "workItems" | "notes"> {
   pdi: PdiStatus;
+  detailStatus: DetailStatus;
   workItems: StaffWorkItem[];
   notes: StaffNote[];
 }
@@ -136,18 +139,35 @@ function toStaffDemo(demo: DemoRecord): StaffDemo {
     complete: item.status === "complete",
   }));
 
+  const workItems = liveWorkItems?.length
+    ? liveWorkItems
+    : [...defaultDetailWork(demo), ...existingProtectionWork(demo)];
+
   const liveNotes = demo.notes?.map((note) => ({
     id: note.id,
     kind: note.type,
     body: note.body,
   }));
 
+  const detailerWork = workItems.filter((item) =>
+    item.category === "detail" || item.category === "protection"
+  );
+  const allDetailerWorkComplete = detailerWork.length > 0
+    && detailerWork.every((item) => item.complete);
+  const anyDetailerWorkComplete = detailerWork.some((item) => item.complete);
+
+  const detailStatus: DetailStatus = demo.detailStatus
+    ?? (allDetailerWorkComplete
+      ? "complete"
+      : demo.stage === "in-detail" || anyDetailerWorkComplete
+        ? "in-progress"
+        : "not-started");
+
   return {
     ...demo,
     pdi: demo.pdiStatus ?? pdiFromStage(demo),
-    workItems: liveWorkItems?.length
-      ? liveWorkItems
-      : [...defaultDetailWork(demo), ...existingProtectionWork(demo)],
+    detailStatus,
+    workItems,
     notes: liveNotes ?? (demo.blocker
       ? [{ id: `${demo.id}-blocker`, kind: "blocker", body: demo.blocker }]
       : []),
@@ -164,18 +184,17 @@ function statusLabel(status: PdiStatus | SubletStatus) {
 
 function derivedStage(demo: StaffDemo) {
   const workComplete = demo.workItems.every((item) => item.complete);
-  const anyDetailStarted = demo.workItems.some((item) => item.complete);
   const subletComplete = !demo.sublet || demo.sublet.status === "complete";
 
-  if (demo.pdi === "complete" && workComplete && subletComplete) return "COMPLETE";
+  if (demo.pdi === "complete" && demo.detailStatus === "complete" && workComplete && subletComplete) return "COMPLETE";
   if (demo.pdi === "in-progress") {
     return demo.pdiTech && demo.pdiTech !== "—"
       ? `PDI: ${demo.pdiTech.toUpperCase()}`
       : "IN PDI";
   }
-  if (demo.pdi === "complete" && !workComplete && anyDetailStarted) return "IN DETAIL";
-  if (demo.pdi === "complete" && !workComplete) return "READY FOR DETAIL";
-  if (demo.pdi === "complete" && workComplete && !subletComplete) return "WORK REMAINS";
+  if (demo.pdi === "complete" && demo.detailStatus === "in-progress") return "IN DETAIL";
+  if (demo.pdi === "complete" && demo.detailStatus === "complete" && !subletComplete) return "WORK REMAINS";
+  if (demo.pdi === "complete") return "READY FOR DETAIL";
   if (demo.pdiTech && demo.pdiTech !== "—") return `NEXT: ${demo.pdiTech.toUpperCase()}`;
   return "UNSCHEDULED";
 }
@@ -351,6 +370,7 @@ function ShopPage({
   demos,
   dealershipName,
   onPdiChange,
+  onDetailChange,
   onWorkItemChange,
   onSubletChange,
   onAddNote,
@@ -359,6 +379,7 @@ function ShopPage({
   demos: StaffDemo[];
   dealershipName: string;
   onPdiChange: (demoId: string, status: PdiStatus) => Promise<void>;
+  onDetailChange: (demoId: string, status: "in-progress") => Promise<void>;
   onWorkItemChange: (demoId: string, catalogId: string, complete: boolean) => Promise<void>;
   onSubletChange: (demoId: string, subletId: string, status: SubletStatus) => Promise<void>;
   onAddNote: (demoId: string, kind: NoteKind, body: string) => Promise<void>;
@@ -463,6 +484,37 @@ function ShopPage({
                   onClick={() => void onPdiChange(demo.id, cycleStatus(demo.pdi, pdiOptions))}
                 >
                   {statusLabel(demo.pdi)}
+                </button>
+              </div>
+
+              <div className="shop-job__pdi shop-job__detail-claim">
+                <div>
+                  <span>Detail Status</span>
+                  <small>
+                    {demo.detailStatus === "not-started"
+                      ? "Mark In Detail to claim this unit."
+                      : demo.detailStatus === "in-progress"
+                        ? "Unit has been claimed by Detail."
+                        : "All assigned Detail and Protection work is complete."}
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className={`shop-pdi-button shop-pdi-button--${demo.detailStatus}`}
+                  disabled={demo.pdi !== "complete" || demo.detailStatus !== "not-started"}
+                  onClick={() => {
+                    if (demo.pdi === "complete" && demo.detailStatus === "not-started") {
+                      void onDetailChange(demo.id, "in-progress");
+                    }
+                  }}
+                >
+                  {demo.pdi !== "complete"
+                    ? "Waiting for PDI"
+                    : demo.detailStatus === "not-started"
+                      ? "Mark In Detail"
+                      : demo.detailStatus === "in-progress"
+                        ? "In Detail"
+                        : "Complete"}
                 </button>
               </div>
 
@@ -931,6 +983,7 @@ export function StaffPage({
   const permissions = access?.permissions ?? {
     shop: false,
     updatePdi: false,
+    updateDetail: false,
     updateWorkItems: false,
     updateSublets: false,
     addNotesAndBlockers: false,
@@ -1023,13 +1076,37 @@ export function StaffPage({
     }
   }
 
+  async function persistDetail(demoId: string, status: "in-progress") {
+    updateDemoLocal(demoId, (demo) => ({ ...demo, detailStatus: status }));
+    try {
+      await updateDetailStatus(demoId, status);
+    } catch (error) {
+      await recoverFromWriteError(error);
+    }
+  }
+
   async function persistWorkItem(demoId: string, catalogId: string, complete: boolean) {
-    updateDemoLocal(demoId, (demo) => ({
-      ...demo,
-      workItems: demo.workItems.map((item) =>
+    updateDemoLocal(demoId, (demo) => {
+      const workItems = demo.workItems.map((item) =>
         item.catalogId === catalogId ? { ...item, complete } : item
-      ),
-    }));
+      );
+      const detailerWork = workItems.filter((item) =>
+        item.category === "detail" || item.category === "protection"
+      );
+      const allComplete = detailerWork.length > 0
+        && detailerWork.every((item) => item.complete);
+      const anyComplete = detailerWork.some((item) => item.complete);
+
+      return {
+        ...demo,
+        workItems,
+        detailStatus: allComplete
+          ? "complete"
+          : (demo.detailStatus === "in-progress" || demo.detailStatus === "complete" || anyComplete)
+            ? "in-progress"
+            : "not-started",
+      };
+    });
 
     try {
       await updateWorkItemStatus(demoId, catalogId, complete ? "complete" : "not-started");
@@ -1127,6 +1204,7 @@ export function StaffPage({
             demos={demos}
             dealershipName={dealershipName}
             onPdiChange={persistPdi}
+            onDetailChange={persistDetail}
             onWorkItemChange={persistWorkItem}
             onSubletChange={persistSublet}
             onAddNote={persistNote}
