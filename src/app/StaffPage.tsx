@@ -7,6 +7,7 @@ import {
 import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
 import {
   addDemoNote,
+  archiveDemoRecord,
   createDemo,
   resolveDemoNote,
   updateDemoRecord,
@@ -21,6 +22,8 @@ import {
   type DemoWorkCategory,
 } from "../data/workCatalog";
 import type { DemoRecord, DetailStatus, SubletStatus, WorkStatus } from "../types";
+import { DeleteDemoDialog } from "./DeleteDemoDialog";
+import { announceDemoArchived, subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { NoticesPage } from "./NoticesPage";
 import { KpisPage } from "./KpisPage";
 
@@ -665,6 +668,8 @@ function DemoManagementPage({
   const [noteBody, setNoteBody] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffDemo | null>(null);
+  const [deletedMessage, setDeletedMessage] = useState<string | null>(null);
   const detailCatalog = workCatalog
     .filter((item) => item.category === "detail" && item.defaultAssigned)
     .sort((a, b) => a.displayOrder - b.displayOrder);
@@ -805,6 +810,20 @@ function DemoManagementPage({
         <strong>LIVE WORKFLOW</strong>
         <span>Demo changes save directly to Neon and flow to the TV board automatically.</span>
       </div>
+
+      {deletedMessage && <p role="status" className="auth-message">{deletedMessage}</p>}
+      {deleteTarget && (
+        <DeleteDemoDialog demo={deleteTarget} onClose={() => setDeleteTarget(null)}
+          onConfirm={async (reason, reasonDetail) => {
+            await archiveDemoRecord(deleteTarget.id, reason, reasonDetail);
+            announceDemoArchived(deleteTarget.id);
+            if (draft?.id === deleteTarget.id) setDraft(null);
+            setDeletedMessage(`Stock #${deleteTarget.stockNumber} removed from the Demo Board.`);
+            setDeleteTarget(null);
+            // Deletion has succeeded even if the follow-up read is unavailable.
+            void reloadDemos().catch(() => {});
+          }} />
+      )}
 
       <section className="admin-workspace">
         <div className="admin-list">
@@ -1006,6 +1025,13 @@ function DemoManagementPage({
               </div>
 
               {saveError && <div className="auth-message auth-message--error admin-save-error">{saveError}</div>}
+              {draft.id && <div className="admin-editor__danger">
+                <button type="button" className="staff-danger-button" disabled={saving}
+                  onClick={() => {
+                    const demo = demos.find((item) => item.id === draft.id);
+                    if (demo) setDeleteTarget(demo);
+                  }}>Delete Demo</button>
+              </div>}
               <footer className="admin-editor__footer">
                 <button type="button" onClick={() => setDraft(null)}>Cancel</button>
                 <button type="submit" className="staff-primary-button" disabled={saving}>
@@ -1075,7 +1101,7 @@ export function StaffPage({
   async function reloadDemos() {
     try {
       const data = await loadDisplayBootstrap();
-      setDemos(data.demos.map(toStaffDemo));
+      setDemos(excludeArchivedDemos(data.demos).map(toStaffDemo));
       setDealershipName(data.dealership.name);
       if (data.workCatalog.length > 0) setWorkCatalog(data.workCatalog);
       setSource("live");
@@ -1094,7 +1120,7 @@ export function StaffPage({
     loadDisplayBootstrap()
       .then((data) => {
         if (!mounted) return;
-        setDemos(data.demos.map(toStaffDemo));
+        setDemos(excludeArchivedDemos(data.demos).map(toStaffDemo));
         setDealershipName(data.dealership.name);
         if (data.workCatalog.length > 0) setWorkCatalog(data.workCatalog);
         setSource("live");
@@ -1114,6 +1140,10 @@ export function StaffPage({
       mounted = false;
     };
   }, []);
+
+  useEffect(() => subscribeDemoArchived((id) => {
+    setDemos((current) => current.filter((demo) => demo.id !== id));
+  }), []);
 
   function updateDemoLocal(id: string, updater: (demo: StaffDemo) => StaffDemo) {
     setDemos((current) => current.map((demo) => demo.id === id ? updater(demo) : demo));
