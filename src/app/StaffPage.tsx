@@ -7,7 +7,15 @@ import {
   type SetStateAction,
 } from "react";
 import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
-import { mockDemos } from "../data/mockDemos";
+import {
+  addDemoNote,
+  createDemo,
+  resolveDemoNote,
+  updateDemoRecord,
+  updatePdiStatus,
+  updateSubletStatus,
+  updateWorkItemStatus,
+} from "../api/staffApi";
 import {
   defaultDetailCatalog,
   protectionCatalog,
@@ -22,6 +30,7 @@ export interface StaffPermissions {
   shop: boolean;
   updatePdi: boolean;
   updateWorkItems: boolean;
+  updateSublets: boolean;
   addNotesAndBlockers: boolean;
   manageDemos: boolean;
   manageAssignments: boolean;
