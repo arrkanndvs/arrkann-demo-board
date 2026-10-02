@@ -60,4 +60,7 @@ export interface NoticeItem {
   title: string;
   richTextHtml: string;
   label?: string;
+  imageUrl?: string;
+  imageLayout?: "text" | "image-text" | "image-only";
+  imageFit?: "contain" | "cover";
 }
