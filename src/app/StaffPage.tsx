@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type SetStateAction,
 } from "react";
-import { loadDisplayBootstrap } from "../api/displayApi";
+import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
 import { mockDemos } from "../data/mockDemos";
 import {
   defaultDetailCatalog,
@@ -91,13 +91,28 @@ function existingProtectionWork(demo?: DemoRecord): StaffWorkItem[] {
 }
 
 function toStaffDemo(demo: DemoRecord): StaffDemo {
+  const liveWorkItems = demo.workItems?.map((item) => ({
+    catalogId: item.catalogId,
+    name: item.name,
+    category: item.category,
+    complete: item.status === "complete",
+  }));
+
+  const liveNotes = demo.notes?.map((note) => ({
+    id: note.id,
+    kind: note.type,
+    body: note.body,
+  }));
+
   return {
     ...demo,
-    pdi: pdiFromStage(demo),
-    workItems: [...defaultDetailWork(demo), ...existingProtectionWork(demo)],
-    notes: demo.blocker
+    pdi: demo.pdiStatus ?? pdiFromStage(demo),
+    workItems: liveWorkItems?.length
+      ? liveWorkItems
+      : [...defaultDetailWork(demo), ...existingProtectionWork(demo)],
+    notes: liveNotes ?? (demo.blocker
       ? [{ id: `${demo.id}-blocker`, kind: "blocker", body: demo.blocker }]
-      : [],
+      : []),
   };
 }
 
@@ -162,7 +177,7 @@ function toDateTimeLocal(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function emptyDraft(): DemoDraft {
+function emptyDraft(detailCatalog: DisplayWorkCatalogItem[] = defaultDetailCatalog): DemoDraft {
   const scheduled = new Date();
   scheduled.setMinutes(0, 0, 0);
   scheduled.setHours(scheduled.getHours() + 1);
@@ -176,7 +191,12 @@ function emptyDraft(): DemoDraft {
     demoTech: "—",
     pdiTech: "—",
     pdi: "not-started",
-    workItems: defaultDetailWork(),
+    workItems: detailCatalog.map((item) => ({
+      catalogId: item.id,
+      name: item.name,
+      category: item.category,
+      complete: false,
+    })),
     subletType: "",
     subletStatus: "required",
     notes: [],
@@ -489,15 +509,23 @@ function DemoManagementPage({
   demos,
   dealershipName,
   setDemos,
+  workCatalog,
 }: {
   demos: StaffDemo[];
   dealershipName: string;
   setDemos: Dispatch<SetStateAction<StaffDemo[]>>;
+  workCatalog: DisplayWorkCatalogItem[];
 }) {
   const [draft, setDraft] = useState<DemoDraft | null>(null);
   const [search, setSearch] = useState("");
   const [noteKind, setNoteKind] = useState<NoteKind>("note");
   const [noteBody, setNoteBody] = useState("");
+  const detailCatalog = workCatalog
+    .filter((item) => item.category === "detail" && item.defaultAssigned)
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+  const availableProtectionCatalog = workCatalog
+    .filter((item) => item.category === "protection")
+    .sort((a, b) => a.displayOrder - b.displayOrder);
 
   const technicians = useMemo(() => {
     const names = new Set<string>(["—"]);
@@ -522,7 +550,7 @@ function DemoManagementPage({
   function toggleProtection(catalogId: string) {
     if (!draft) return;
     const existing = draft.workItems.find((item) => item.catalogId === catalogId);
-    const catalogItem = protectionCatalog.find((item) => item.id === catalogId);
+    const catalogItem = availableProtectionCatalog.find((item) => item.id === catalogId);
     if (!catalogItem) return;
 
     setDraft({
@@ -611,7 +639,7 @@ function DemoManagementPage({
           <h1>Demo Management</h1>
           <p>Admins and Managers control Demo information, scheduling, assignments, work requirements and operational notes.</p>
         </div>
-        <button className="staff-primary-button" type="button" onClick={() => setDraft(emptyDraft())}>+ Add Demo</button>
+        <button className="staff-primary-button" type="button" onClick={() => setDraft(emptyDraft(detailCatalog))}>+ Add Demo</button>
       </div>
 
       <div className="staff-preview-banner">
@@ -730,7 +758,7 @@ function DemoManagementPage({
                 <h3>Detail Requirements</h3>
                 <p className="admin-editor__help">Interior and Exterior Clean are always assigned to every Demo.</p>
                 <div className="admin-assignment-list admin-assignment-list--fixed">
-                  {defaultDetailCatalog.map((item) => (
+                  {detailCatalog.map((item) => (
                     <div className="admin-assignment" key={item.id}>
                       <i>✓</i>
                       <span>{item.name}</span>
@@ -744,7 +772,7 @@ function DemoManagementPage({
                 <h3>Protection Packages</h3>
                 <p className="admin-editor__help">Select every product assigned to this Demo. The list will come from an administrable database catalog.</p>
                 <div className="admin-protection-grid">
-                  {protectionCatalog.map((item) => {
+                  {availableProtectionCatalog.map((item) => {
                     const selected = draft.workItems.some((work) => work.catalogId === item.id);
                     return (
                       <label className={selected ? "admin-protection-option admin-protection-option--selected" : "admin-protection-option"} key={item.id}>
@@ -817,6 +845,10 @@ export function StaffPage() {
   const [dealershipName, setDealershipName] = useState("Calgary East");
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState<"live" | "fallback">("live");
+  const [workCatalog, setWorkCatalog] = useState<DisplayWorkCatalogItem[]>([
+    ...defaultDetailCatalog.map((item) => ({ ...item, isSystem: item.defaultAssigned })),
+    ...protectionCatalog.map((item) => ({ ...item, isSystem: false })),
+  ]);
 
   useEffect(() => {
     let mounted = true;
@@ -826,6 +858,7 @@ export function StaffPage() {
         if (!mounted) return;
         setDemos(data.demos.map(toStaffDemo));
         setDealershipName(data.dealership.name);
+        if (data.workCatalog.length > 0) setWorkCatalog(data.workCatalog);
         setSource("live");
       })
       .catch((error) => {
@@ -880,6 +913,7 @@ export function StaffPage() {
             demos={demos}
             dealershipName={dealershipName}
             setDemos={setDemos}
+            workCatalog={workCatalog}
           />
         )}
       </div>
