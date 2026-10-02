@@ -22,6 +22,7 @@ import {
 } from "../data/workCatalog";
 import type { DemoRecord, DetailStatus, SubletStatus, WorkStatus } from "../types";
 import { NoticesPage } from "./NoticesPage";
+import { KpisPage } from "./KpisPage";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
 type NoteKind = "note" | "blocker";
@@ -294,7 +295,7 @@ function StaffNav({
   section,
   permissions,
 }: {
-  section: "shop" | "demos" | "notices";
+  section: "shop" | "demos" | "notices" | "kpis";
   permissions: StaffPermissions;
 }) {
   return (
@@ -314,9 +315,11 @@ function StaffNav({
           Notices
         </a>
       )}
-      {permissions.manageKpis
-        ? <span className="staff-app__nav-link staff-app__nav-link--future">KPIs · next</span>
-        : null}
+      {permissions.manageKpis && (
+        <a className={section === "kpis" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=kpis">
+          KPIs
+        </a>
+      )}
     </nav>
   );
 }
@@ -1043,18 +1046,22 @@ export function StaffPage({
     manageCorporateNotices: false,
     multiDealership: false,
   };
-  const requestedSection: "shop" | "demos" | "notices" =
+  const requestedSection: "shop" | "demos" | "notices" | "kpis" =
     sectionParam === "shop"
       ? "shop"
       : sectionParam === "notices"
         ? "notices"
-        : "demos";
-  const section: "shop" | "demos" | "notices" =
-    requestedSection === "notices" && !permissions.manageNotices
+        : sectionParam === "kpis"
+          ? "kpis"
+          : "demos";
+  const section: "shop" | "demos" | "notices" | "kpis" =
+    requestedSection === "kpis" && !permissions.manageKpis
       ? (permissions.manageDemos ? "demos" : "shop")
-      : requestedSection === "demos" && !permissions.manageDemos
-        ? "shop"
-        : requestedSection;
+      : requestedSection === "notices" && !permissions.manageNotices
+        ? (permissions.manageDemos ? "demos" : "shop")
+        : requestedSection === "demos" && !permissions.manageDemos
+          ? "shop"
+          : requestedSection;
   const [demos, setDemos] = useState<StaffDemo[]>([]);
   const [dealershipName, setDealershipName] = useState(access?.name ?? "Calgary East");
   const [loading, setLoading] = useState(true);
@@ -1285,6 +1292,11 @@ export function StaffPage({
             dealershipName={dealershipName}
             dealershipCode={access?.code ?? dealershipCode}
             canManageCorporateNotices={permissions.manageCorporateNotices}
+          />
+        ) : section === "kpis" ? (
+          <KpisPage
+            dealershipName={dealershipName}
+            dealershipCode={access?.code ?? dealershipCode}
           />
         ) : (
           <DemoManagementPage
