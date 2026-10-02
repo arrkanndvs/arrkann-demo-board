@@ -252,9 +252,9 @@ function deriveStage({ pdiStatus, detailStatus, protectionStatus, incompleteSubl
   const allWorkComplete = detailComplete && protectionComplete;
 
   if (pdiStatus === "complete" && allWorkComplete && incompleteSublets === 0) return "complete";
-  if (pdiStatus === "in-progress") return "in-pdi";
   if (pdiStatus === "complete" && allWorkComplete && incompleteSublets > 0) return "work-remains";
-  if (pdiStatus === "complete" && detailStatus === "in-progress") return "in-detail";
+  if (detailStatus === "in-progress") return "in-detail";
+  if (pdiStatus === "in-progress") return "in-pdi";
   if (pdiStatus === "complete") return "ready-detail";
   if (pdiTech && pdiTech !== "—") return "queued";
   return "unscheduled";
@@ -1085,10 +1085,6 @@ const server = http.createServer(async (req, res) => {
       await client.query("BEGIN");
       const demo = await loadDemoForWrite(client, detailMatch[1]);
       requireDealershipPermission(identity, demo.dealership_id, "updateDetail");
-
-      if (status === "in-progress" && demo.pdi_status !== "complete") {
-        throw httpError(409, "PDI must be complete before Detail can claim this unit", "PDI_NOT_COMPLETE");
-      }
 
       await client.query(
         `UPDATE demo_records
