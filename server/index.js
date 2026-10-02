@@ -937,6 +937,160 @@ async function insertNotes(client, demoId, actorUserId, notes) {
   }
 }
 
+
+function normalizeNoticeDate(value, fieldName) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw httpError(400, `${fieldName} must be a valid date`, "INVALID_NOTICE_DATE");
+  }
+  return value;
+}
+
+function noticeHtmlFromText(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) throw httpError(400, "Notice message is required", "NOTICE_MESSAGE_REQUIRED");
+
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+  return escaped
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+function noticeTextFromHtml(value) {
+  const html = typeof value === "string" ? value : "";
+  const withBreaks = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n\n")
+    .replace(/<\/li>/gi, "\n");
+  return sanitizeHtml(withBreaks, { allowedTags: [], allowedAttributes: {} })
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function dateOnlyString(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value.slice(0, 10);
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
+function canManageCorporateNotices(identity) {
+  return identity.globalRole === "corporate" || identity.globalRole === "system-admin";
+}
+
+function validateNoticePayload(body) {
+  const audienceScope = ["dealership", "selected", "corporate"].includes(body.audienceScope)
+    ? body.audienceScope
+    : "dealership";
+  const dealershipCode = typeof body.dealershipCode === "string"
+    ? body.dealershipCode.trim().toUpperCase()
+    : DEFAULT_DEALERSHIP_CODE;
+  const startDate = normalizeNoticeDate(body.startDate, "Start date");
+  const endDate = normalizeNoticeDate(body.endDate, "End date");
+  if (endDate < startDate) {
+    throw httpError(400, "End date cannot be before the start date", "INVALID_NOTICE_DATE_RANGE");
+  }
+
+  const label = typeof body.label === "string" ? body.label.trim().slice(0, 80) : "";
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 160) : "";
+  if (!title) throw httpError(400, "Notice headline is required", "NOTICE_TITLE_REQUIRED");
+
+  const bodyText = typeof body.bodyText === "string" ? body.bodyText.trim() : "";
+  const richTextHtml = noticeHtmlFromText(bodyText);
+
+  const displaySeconds = Number(body.displaySeconds ?? 12);
+  if (!Number.isInteger(displaySeconds) || displaySeconds < 5 || displaySeconds > 120) {
+    throw httpError(400, "Display time must be between 5 and 120 seconds", "INVALID_NOTICE_DURATION");
+  }
+
+  const targetDealershipCodes = Array.isArray(body.targetDealershipCodes)
+    ? [...new Set(body.targetDealershipCodes
+        .filter((value) => typeof value === "string")
+        .map((value) => value.trim().toUpperCase())
+        .filter(Boolean))]
+    : [];
+
+  return {
+    audienceScope,
+    dealershipCode,
+    targetDealershipCodes,
+    startDate,
+    endDate,
+    label,
+    title,
+    bodyText,
+    richTextHtml,
+    displaySeconds,
+    isActive: body.isActive !== false,
+  };
+}
+
+async function resolveNoticeAudience(client, identity, values) {
+  const corporate = canManageCorporateNotices(identity);
+
+  if (values.audienceScope === "corporate") {
+    if (!corporate) throw httpError(403, "Only Corporate can create company-wide Notices", "FORBIDDEN");
+    return { dealershipId: null, targetDealershipIds: [] };
+  }
+
+  if (values.audienceScope === "selected") {
+    if (!corporate) throw httpError(403, "Only Corporate can target multiple dealerships", "FORBIDDEN");
+    if (values.targetDealershipCodes.length === 0) {
+      throw httpError(400, "Select at least one dealership", "NOTICE_TARGET_REQUIRED");
+    }
+
+    const targetResult = await client.query(
+      `SELECT id, code
+       FROM dealerships
+       WHERE is_active = true
+         AND code = ANY($1::text[])`,
+      [values.targetDealershipCodes],
+    );
+    if (targetResult.rowCount !== values.targetDealershipCodes.length) {
+      throw httpError(400, "One or more selected dealerships are invalid", "INVALID_NOTICE_TARGET");
+    }
+    return {
+      dealershipId: null,
+      targetDealershipIds: targetResult.rows.map((row) => row.id),
+    };
+  }
+
+  const access = identity.dealerships.find((item) => item.code === values.dealershipCode);
+  if (!access || !access.permissions?.manageNotices) {
+    throw httpError(403, "You cannot manage Notices for this dealership", "FORBIDDEN");
+  }
+
+  return { dealershipId: access.id, targetDealershipIds: [] };
+}
+
+function requireExistingNoticePermission(identity, notice) {
+  if (canManageCorporateNotices(identity)) return;
+
+  if (notice.audience_scope !== "dealership" || !notice.dealership_id) {
+    throw httpError(403, "This Notice can only be changed by Corporate", "FORBIDDEN");
+  }
+
+  requireDealershipPermission(identity, notice.dealership_id, "manageNotices");
+}
+
+async function replaceNoticeTargets(client, noticeId, targetDealershipIds, actorUserId) {
+  await client.query("DELETE FROM notice_dealership_targets WHERE notice_id = $1", [noticeId]);
+
+  for (const dealershipId of targetDealershipIds) {
+    await client.query(
+      `INSERT INTO notice_dealership_targets (notice_id, dealership_id, created_by)
+       VALUES ($1, $2, $3)`,
+      [noticeId, dealershipId, actorUserId],
+    );
+  }
+}
+
 function sendStaffError(res, error) {
   const status = Number(error?.status) || (
     error?.code === "AUTH_REQUIRED" || error?.code === "INVALID_TOKEN" ? 401
@@ -1418,6 +1572,269 @@ const server = http.createServer(async (req, res) => {
       await writeActivity(client, demo.id, identity.id, "demo-updated", null, null, values.customer);
       await client.query("COMMIT");
       sendJson(res, 200, { ok: true, id: demo.id });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+
+  if (req.method === "GET" && url.pathname === "/api/staff/notices") {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const dealershipCode = (url.searchParams.get("dealership") || DEFAULT_DEALERSHIP_CODE).toUpperCase();
+      const access = identity.dealerships.find((item) => item.code === dealershipCode);
+      if (!access || !access.permissions?.manageNotices) {
+        throw httpError(403, "You cannot manage Notices for this dealership", "FORBIDDEN");
+      }
+
+      client = await staffPool.connect();
+      const result = await client.query(
+        `SELECT
+           n.id,
+           n.audience_scope,
+           n.dealership_id,
+           d.code AS dealership_code,
+           n.start_date,
+           n.end_date,
+           n.label,
+           n.title,
+           n.rich_text_html,
+           n.priority,
+           n.display_seconds,
+           n.is_active,
+           n.created_at,
+           n.updated_at,
+           COALESCE(
+             array_agg(td.code ORDER BY td.name)
+               FILTER (WHERE td.code IS NOT NULL),
+             ARRAY[]::text[]
+           ) AS target_dealership_codes
+         FROM notices n
+         LEFT JOIN dealerships d ON d.id = n.dealership_id
+         LEFT JOIN notice_dealership_targets ndt ON ndt.notice_id = n.id
+         LEFT JOIN dealerships td ON td.id = ndt.dealership_id
+         WHERE n.archived_at IS NULL
+           AND (
+             n.audience_scope = 'corporate'
+             OR n.dealership_id = $1
+             OR EXISTS (
+               SELECT 1
+               FROM notice_dealership_targets visible_target
+               WHERE visible_target.notice_id = n.id
+                 AND visible_target.dealership_id = $1
+             )
+           )
+         GROUP BY n.id, d.code
+         ORDER BY n.is_active DESC, n.start_date DESC, n.created_at DESC`,
+        [access.id],
+      );
+
+      sendJson(res, 200, {
+        notices: result.rows.map((row) => ({
+          id: row.id,
+          audienceScope: row.audience_scope,
+          dealershipCode: row.dealership_code || undefined,
+          targetDealershipCodes: row.target_dealership_codes || [],
+          startDate: dateOnlyString(row.start_date),
+          endDate: dateOnlyString(row.end_date),
+          label: row.label || "",
+          title: row.title,
+          bodyText: noticeTextFromHtml(row.rich_text_html),
+          richTextHtml: sanitizeHtml(row.rich_text_html, {
+            allowedTags: allowedNoticeTags,
+            allowedAttributes: {},
+          }),
+          displaySeconds: Number(row.display_seconds || 12),
+          priority: Number(row.priority || 100),
+          isActive: Boolean(row.is_active),
+          canEdit: canManageCorporateNotices(identity)
+            || (row.audience_scope === "dealership" && row.dealership_id === access.id),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+        })),
+        dealerships: identity.dealerships.map((item) => ({
+          code: item.code,
+          name: item.name,
+        })),
+        canManageCorporateNotices: canManageCorporateNotices(identity),
+      });
+    } catch (error) {
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/staff/notices") {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const values = validateNoticePayload(body);
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const audience = await resolveNoticeAudience(client, identity, values);
+
+      const inserted = await client.query(
+        `INSERT INTO notices (
+           audience_scope,
+           dealership_id,
+           start_date,
+           end_date,
+           label,
+           title,
+           rich_text_html,
+           priority,
+           display_seconds,
+           is_active,
+           created_by,
+           updated_by
+         )
+         VALUES ($1,$2,$3,$4,$5,$6,$7,100,$8,$9,$10,$10)
+         RETURNING id`,
+        [
+          values.audienceScope,
+          audience.dealershipId,
+          values.startDate,
+          values.endDate,
+          values.label || null,
+          values.title,
+          values.richTextHtml,
+          values.displaySeconds,
+          values.isActive,
+          identity.id,
+        ],
+      );
+
+      const noticeId = inserted.rows[0].id;
+      if (values.audienceScope === "selected") {
+        await replaceNoticeTargets(client, noticeId, audience.targetDealershipIds, identity.id);
+      }
+
+      await client.query("COMMIT");
+      sendJson(res, 201, { ok: true, id: noticeId });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const noticeArchiveMatch = /^\/api\/staff\/notices\/([^/]+)\/archive$/.exec(url.pathname);
+  if (req.method === "PATCH" && noticeArchiveMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+
+      const current = await client.query(
+        `SELECT id, audience_scope, dealership_id
+         FROM notices
+         WHERE id = $1
+           AND archived_at IS NULL
+         FOR UPDATE`,
+        [noticeArchiveMatch[1]],
+      );
+      if (current.rowCount === 0) throw httpError(404, "Notice not found", "NOTICE_NOT_FOUND");
+      requireExistingNoticePermission(identity, current.rows[0]);
+
+      await client.query(
+        `UPDATE notices
+         SET archived_at = now(),
+             archived_by = $2,
+             updated_by = $2
+         WHERE id = $1`,
+        [current.rows[0].id, identity.id],
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const noticeUpdateMatch = /^\/api\/staff\/notices\/([^/]+)$/.exec(url.pathname);
+  if (req.method === "PATCH" && noticeUpdateMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const values = validateNoticePayload(body);
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+
+      const current = await client.query(
+        `SELECT id, audience_scope, dealership_id
+         FROM notices
+         WHERE id = $1
+           AND archived_at IS NULL
+         FOR UPDATE`,
+        [noticeUpdateMatch[1]],
+      );
+      if (current.rowCount === 0) throw httpError(404, "Notice not found", "NOTICE_NOT_FOUND");
+      requireExistingNoticePermission(identity, current.rows[0]);
+
+      const audience = await resolveNoticeAudience(client, identity, values);
+
+      await client.query(
+        `UPDATE notices
+         SET audience_scope = $2,
+             dealership_id = $3,
+             start_date = $4,
+             end_date = $5,
+             label = $6,
+             title = $7,
+             rich_text_html = $8,
+             display_seconds = $9,
+             is_active = $10,
+             updated_by = $11
+         WHERE id = $1`,
+        [
+          current.rows[0].id,
+          values.audienceScope,
+          audience.dealershipId,
+          values.startDate,
+          values.endDate,
+          values.label || null,
+          values.title,
+          values.richTextHtml,
+          values.displaySeconds,
+          values.isActive,
+          identity.id,
+        ],
+      );
+
+      await replaceNoticeTargets(
+        client,
+        current.rows[0].id,
+        values.audienceScope === "selected" ? audience.targetDealershipIds : [],
+        identity.id,
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true, id: current.rows[0].id });
     } catch (error) {
       if (client) {
         try { await client.query("ROLLBACK"); } catch {}
