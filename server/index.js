@@ -108,6 +108,7 @@ function permissionsForRole(role, globalRole) {
     shop: technician,
     updatePdi: technician,
     updateWorkItems: technician,
+    updateSublets: technician,
     addNotesAndBlockers: technician,
     manageDemos: admin,
     manageAssignments: admin,
@@ -548,6 +549,313 @@ async function loadBootstrap(dealershipCode) {
   }
 }
 
+
+function httpError(status, message, code) {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  return error;
+}
+
+async function readJsonBody(req, maxBytes = 131072) {
+  let size = 0;
+  const chunks = [];
+
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw httpError(413, "Request body is too large", "BODY_TOO_LARGE");
+    chunks.push(chunk);
+  }
+
+  if (chunks.length === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw httpError(400, "Invalid JSON body", "INVALID_JSON");
+  }
+}
+
+async function requireStaffIdentity(req) {
+  const payload = await verifyStaffToken(req);
+  const identity = await loadStaffIdentity(payload);
+  if (!identity) throw httpError(403, "Demo Board access has not been granted", "NOT_AUTHORIZED");
+  return identity;
+}
+
+function requireDealershipPermission(identity, dealershipId, permission) {
+  const access = identity.dealerships.find((item) => item.id === dealershipId);
+  if (!access || !access.permissions?.[permission]) {
+    throw httpError(403, "You do not have permission for this action", "FORBIDDEN");
+  }
+  return access;
+}
+
+async function loadDemoForWrite(client, demoId) {
+  const result = await client.query(
+    `SELECT id, dealership_id, pdi_status, customer_name, scheduled_at
+     FROM demo_records
+     WHERE id = $1
+       AND archived_at IS NULL
+     FOR UPDATE`,
+    [demoId],
+  );
+  if (result.rowCount === 0) throw httpError(404, "Demo not found", "DEMO_NOT_FOUND");
+  return result.rows[0];
+}
+
+async function writeActivity(client, demoId, actorUserId, eventType, fieldName, oldValue, newValue, metadata = {}) {
+  await client.query(
+    `INSERT INTO demo_activity_log
+       (demo_id, actor_user_id, event_type, field_name, old_value, new_value, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+    [
+      demoId,
+      actorUserId,
+      eventType,
+      fieldName || null,
+      oldValue == null ? null : String(oldValue),
+      newValue == null ? null : String(newValue),
+      JSON.stringify(metadata),
+    ],
+  );
+}
+
+async function resolveEmployeeForDealership(client, dealershipId, displayName) {
+  const value = typeof displayName === "string" ? displayName.trim() : "";
+  if (!value || value === "—") return null;
+
+  const result = await client.query(
+    `SELECT e.id, e.display_name
+     FROM employees e
+     JOIN employee_dealership_assignments eda ON eda.employee_id = e.id
+     WHERE e.is_active = true
+       AND eda.dealership_id = $1
+       AND lower(e.display_name) = lower($2)
+       AND eda.start_date <= current_date
+       AND (eda.end_date IS NULL OR eda.end_date >= current_date)
+     ORDER BY eda.is_primary DESC, eda.start_date DESC
+     LIMIT 1`,
+    [dealershipId, value],
+  );
+
+  if (result.rowCount === 0) {
+    throw httpError(400, `Employee "${value}" is not assigned to this dealership`, "INVALID_EMPLOYEE");
+  }
+
+  return result.rows[0];
+}
+
+async function validateProtectionCatalogIds(client, dealershipId, catalogIds) {
+  const uniqueIds = [...new Set((Array.isArray(catalogIds) ? catalogIds : []).filter((value) => typeof value === "string"))];
+  if (uniqueIds.length === 0) return [];
+
+  const result = await client.query(
+    `SELECT id, display_name, category
+     FROM demo_work_catalog
+     WHERE id = ANY($1::uuid[])
+       AND category = 'protection'
+       AND is_active = true
+       AND (dealership_id IS NULL OR dealership_id = $2)`,
+    [uniqueIds, dealershipId],
+  );
+
+  if (result.rowCount !== uniqueIds.length) {
+    throw httpError(400, "One or more Protection products are invalid", "INVALID_PROTECTION");
+  }
+  return result.rows;
+}
+
+async function syncProtectionAssignments(client, demoId, dealershipId, actorUserId, catalogIds) {
+  const selected = await validateProtectionCatalogIds(client, dealershipId, catalogIds);
+  const selectedIds = selected.map((item) => item.id);
+
+  const currentResult = await client.query(
+    `SELECT id, catalog_item_id, display_name_snapshot
+     FROM demo_work_items
+     WHERE demo_id = $1
+       AND category_snapshot = 'protection'
+       AND archived_at IS NULL
+     FOR UPDATE`,
+    [demoId],
+  );
+
+  for (const current of currentResult.rows) {
+    if (!selectedIds.includes(current.catalog_item_id)) {
+      await client.query(
+        `UPDATE demo_work_items
+         SET archived_at = now(),
+             archived_by = $2,
+             updated_by = $2
+         WHERE id = $1`,
+        [current.id, actorUserId],
+      );
+      await writeActivity(client, demoId, actorUserId, "work-item-unassigned", "protection", current.display_name_snapshot, null);
+    }
+  }
+
+  const activeIds = new Set(
+    currentResult.rows
+      .filter((current) => selectedIds.includes(current.catalog_item_id))
+      .map((current) => current.catalog_item_id),
+  );
+
+  for (const item of selected) {
+    if (activeIds.has(item.id)) continue;
+    await client.query(
+      `INSERT INTO demo_work_items
+         (demo_id, catalog_item_id, display_name_snapshot, category_snapshot, status,
+          assigned_by, created_by, updated_by)
+       VALUES ($1, $2, $3, 'protection', 'not-started', $4, $4, $4)`,
+      [demoId, item.id, item.display_name, actorUserId],
+    );
+    await writeActivity(client, demoId, actorUserId, "work-item-assigned", "protection", null, item.display_name);
+  }
+}
+
+async function ensureDefaultDetailItems(client, demoId, dealershipId, actorUserId) {
+  const result = await client.query(
+    `SELECT id, display_name, category
+     FROM demo_work_catalog
+     WHERE category = 'detail'
+       AND default_assigned = true
+       AND is_active = true
+       AND (dealership_id IS NULL OR dealership_id = $1)
+     ORDER BY display_order, display_name`,
+    [dealershipId],
+  );
+
+  for (const item of result.rows) {
+    await client.query(
+      `INSERT INTO demo_work_items
+         (demo_id, catalog_item_id, display_name_snapshot, category_snapshot, status,
+          assigned_by, created_by, updated_by)
+       SELECT $1, $2, $3, 'detail', 'not-started', $4, $4, $4
+       WHERE NOT EXISTS (
+         SELECT 1
+         FROM demo_work_items
+         WHERE demo_id = $1
+           AND catalog_item_id = $2
+           AND archived_at IS NULL
+       )`,
+      [demoId, item.id, item.display_name, actorUserId],
+    );
+  }
+}
+
+function validateDemoPayload(body) {
+  const scheduledAt = new Date(body.scheduledAt);
+  const customer = typeof body.customer === "string" ? body.customer.trim() : "";
+  const unit = typeof body.unit === "string" ? body.unit.trim() : "";
+  const stockNumber = typeof body.stockNumber === "string" ? body.stockNumber.trim() : "";
+  const vinLast6 = typeof body.vinLast6 === "string" ? body.vinLast6.trim().toUpperCase() : "";
+  const pdiStatus = body.pdiStatus;
+
+  if (Number.isNaN(scheduledAt.getTime())) throw httpError(400, "A valid Demo date/time is required", "INVALID_SCHEDULE");
+  if (!customer) throw httpError(400, "Customer is required", "CUSTOMER_REQUIRED");
+  if (!unit) throw httpError(400, "Unit is required", "UNIT_REQUIRED");
+  if (!stockNumber) throw httpError(400, "Stock number is required", "STOCK_REQUIRED");
+  if (vinLast6.length !== 6) throw httpError(400, "VIN Last 6 must contain exactly 6 characters", "INVALID_VIN");
+  if (!["not-started", "in-progress", "complete"].includes(pdiStatus)) {
+    throw httpError(400, "Invalid PDI status", "INVALID_PDI_STATUS");
+  }
+
+  return {
+    scheduledAt,
+    customer,
+    unit,
+    stockNumber,
+    vinLast6,
+    pdiStatus,
+    demoTech: typeof body.demoTech === "string" ? body.demoTech.trim() : "—",
+    pdiTech: typeof body.pdiTech === "string" ? body.pdiTech.trim() : "—",
+    protectionCatalogIds: Array.isArray(body.protectionCatalogIds) ? body.protectionCatalogIds : [],
+    sublet: body.sublet && typeof body.sublet === "object" ? body.sublet : null,
+    notesToAdd: Array.isArray(body.notesToAdd) ? body.notesToAdd : [],
+  };
+}
+
+async function saveSubletFromAdmin(client, demoId, actorUserId, sublet) {
+  const currentResult = await client.query(
+    `SELECT id, sublet_type, status
+     FROM demo_sublets
+     WHERE demo_id = $1
+       AND archived_at IS NULL
+     ORDER BY created_at
+     FOR UPDATE`,
+    [demoId],
+  );
+
+  if (!sublet || !String(sublet.type || "").trim()) {
+    for (const current of currentResult.rows) {
+      await client.query(
+        `UPDATE demo_sublets
+         SET archived_at = now(), archived_by = $2, updated_by = $2
+         WHERE id = $1`,
+        [current.id, actorUserId],
+      );
+    }
+    return;
+  }
+
+  const type = String(sublet.type).trim();
+  const status = ["required", "scheduled", "complete"].includes(sublet.status) ? sublet.status : "required";
+  const current = currentResult.rows[0];
+
+  if (current) {
+    await client.query(
+      `UPDATE demo_sublets
+       SET sublet_type = $2,
+           status = $3,
+           updated_by = $4
+       WHERE id = $1`,
+      [current.id, type, status, actorUserId],
+    );
+    for (const extra of currentResult.rows.slice(1)) {
+      await client.query(
+        `UPDATE demo_sublets SET archived_at = now(), archived_by = $2, updated_by = $2 WHERE id = $1`,
+        [extra.id, actorUserId],
+      );
+    }
+  } else {
+    await client.query(
+      `INSERT INTO demo_sublets
+         (demo_id, sublet_type, status, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4)`,
+      [demoId, type, status, actorUserId],
+    );
+  }
+}
+
+async function insertNotes(client, demoId, actorUserId, notes) {
+  for (const note of notes) {
+    const type = note?.type === "blocker" ? "blocker" : "note";
+    const body = typeof note?.body === "string" ? note.body.trim() : "";
+    if (!body) continue;
+    await client.query(
+      `INSERT INTO demo_notes
+         (demo_id, note_type, body, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4)`,
+      [demoId, type, body, actorUserId],
+    );
+    await writeActivity(client, demoId, actorUserId, "note-added", type, null, body);
+  }
+}
+
+function sendStaffError(res, error) {
+  const status = Number(error?.status) || (
+    error?.code === "AUTH_REQUIRED" || error?.code === "INVALID_TOKEN" ? 401
+      : error?.code === "NOT_AUTHORIZED" || error?.code === "FORBIDDEN" ? 403
+        : error?.code === "AUTH_NOT_CONFIGURED" || error?.code === "STAFF_DATABASE_NOT_CONFIGURED" ? 503
+          : 500
+  );
+
+  if (status >= 500) console.error("Staff write request failed", error);
+  sendJson(res, status, {
+    error: status >= 500 ? "Unable to save the change" : error.message,
+    code: error?.code || "STAFF_WRITE_FAILED",
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   if (!setCors(req, res)) {
     sendJson(res, 403, { error: "Origin not allowed" });
@@ -623,6 +931,346 @@ const server = http.createServer(async (req, res) => {
         error: "Staff access data is temporarily unavailable",
         code: "STAFF_DATABASE_UNAVAILABLE",
       });
+    }
+    return;
+  }
+
+
+  const pdiMatch = /^\/api\/staff\/demos\/([^/]+)\/pdi$/.exec(url.pathname);
+  if (req.method === "PATCH" && pdiMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const status = body.status;
+      if (!["not-started", "in-progress", "complete"].includes(status)) {
+        throw httpError(400, "Invalid PDI status", "INVALID_PDI_STATUS");
+      }
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, pdiMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "updatePdi");
+
+      await client.query(
+        `UPDATE demo_records
+         SET pdi_status = $2,
+             service_status = $2,
+             updated_by = $3
+         WHERE id = $1`,
+        [demo.id, status, identity.id],
+      );
+      await writeActivity(client, demo.id, identity.id, "pdi-status-changed", "pdi_status", demo.pdi_status, status);
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true, status });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const workItemMatch = /^\/api\/staff\/demos\/([^/]+)\/work-items\/([^/]+)$/.exec(url.pathname);
+  if (req.method === "PATCH" && workItemMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const status = body.status;
+      if (!["not-started", "complete"].includes(status)) {
+        throw httpError(400, "Invalid work item status", "INVALID_WORK_STATUS");
+      }
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, workItemMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "updateWorkItems");
+
+      const itemResult = await client.query(
+        `SELECT id, status, display_name_snapshot
+         FROM demo_work_items
+         WHERE demo_id = $1
+           AND catalog_item_id = $2
+           AND archived_at IS NULL
+         FOR UPDATE`,
+        [demo.id, workItemMatch[2]],
+      );
+      if (itemResult.rowCount === 0) throw httpError(404, "Work item not found", "WORK_ITEM_NOT_FOUND");
+      const item = itemResult.rows[0];
+
+      await client.query(
+        `UPDATE demo_work_items
+         SET status = $2,
+             completed_at = CASE WHEN $2 = 'complete' THEN now() ELSE NULL END,
+             completed_by = CASE WHEN $2 = 'complete' THEN $3::uuid ELSE NULL END,
+             updated_by = $3
+         WHERE id = $1`,
+        [item.id, status, identity.id],
+      );
+      await writeActivity(client, demo.id, identity.id, "work-item-status-changed", item.display_name_snapshot, item.status, status);
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true, status });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const noteMatch = /^\/api\/staff\/demos\/([^/]+)\/notes$/.exec(url.pathname);
+  if (req.method === "POST" && noteMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const noteType = body.type === "blocker" ? "blocker" : "note";
+      const noteBody = typeof body.body === "string" ? body.body.trim() : "";
+      if (!noteBody) throw httpError(400, "Note text is required", "NOTE_REQUIRED");
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, noteMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "addNotesAndBlockers");
+
+      const insert = await client.query(
+        `INSERT INTO demo_notes
+           (demo_id, note_type, body, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $4)
+         RETURNING id, note_type, body, created_at`,
+        [demo.id, noteType, noteBody, identity.id],
+      );
+      await writeActivity(client, demo.id, identity.id, "note-added", noteType, null, noteBody);
+      await client.query("COMMIT");
+      sendJson(res, 201, {
+        ok: true,
+        note: {
+          id: insert.rows[0].id,
+          type: insert.rows[0].note_type,
+          body: insert.rows[0].body,
+          createdAt: insert.rows[0].created_at,
+        },
+      });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const resolveNoteMatch = /^\/api\/staff\/demos\/([^/]+)\/notes\/([^/]+)\/resolve$/.exec(url.pathname);
+  if (req.method === "PATCH" && resolveNoteMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, resolveNoteMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "addNotesAndBlockers");
+
+      const noteResult = await client.query(
+        `UPDATE demo_notes
+         SET is_active = false,
+             resolved_at = now(),
+             resolved_by = $3,
+             updated_by = $3
+         WHERE id = $2
+           AND demo_id = $1
+           AND is_active = true
+         RETURNING note_type, body`,
+        [demo.id, resolveNoteMatch[2], identity.id],
+      );
+      if (noteResult.rowCount === 0) throw httpError(404, "Active note or blocker not found", "NOTE_NOT_FOUND");
+      await writeActivity(client, demo.id, identity.id, "note-resolved", noteResult.rows[0].note_type, noteResult.rows[0].body, null);
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const subletStatusMatch = /^\/api\/staff\/demos\/([^/]+)\/sublets\/([^/]+)$/.exec(url.pathname);
+  if (req.method === "PATCH" && subletStatusMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const status = body.status;
+      if (!["required", "scheduled", "complete"].includes(status)) {
+        throw httpError(400, "Invalid Sublet status", "INVALID_SUBLET_STATUS");
+      }
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, subletStatusMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "updateSublets");
+
+      const result = await client.query(
+        `UPDATE demo_sublets
+         SET status = $3,
+             updated_by = $4
+         WHERE id = $2
+           AND demo_id = $1
+           AND archived_at IS NULL
+         RETURNING sublet_type, status`,
+        [demo.id, subletStatusMatch[2], status, identity.id],
+      );
+      if (result.rowCount === 0) throw httpError(404, "Sublet not found", "SUBLET_NOT_FOUND");
+      await writeActivity(client, demo.id, identity.id, "sublet-status-changed", result.rows[0].sublet_type, null, status);
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true, status });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/staff/demos") {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const values = validateDemoPayload(body);
+      const dealershipCode = typeof body.dealershipCode === "string" ? body.dealershipCode.toUpperCase() : DEFAULT_DEALERSHIP_CODE;
+      const access = identity.dealerships.find((item) => item.code === dealershipCode);
+      if (!access || !access.permissions.manageDemos) throw httpError(403, "You cannot create Demos for this dealership", "FORBIDDEN");
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demoTech = await resolveEmployeeForDealership(client, access.id, values.demoTech);
+      const pdiTech = await resolveEmployeeForDealership(client, access.id, values.pdiTech);
+      await validateProtectionCatalogIds(client, access.id, values.protectionCatalogIds);
+
+      const created = await client.query(
+        `INSERT INTO demo_records
+           (dealership_id, scheduled_at, customer_name, unit_description, stock_number, vin_last6,
+            demo_tech_employee_id, pdi_tech_employee_id, demo_tech_name_snapshot, pdi_tech_name_snapshot,
+            pdi_status, service_status, clean_status, propak_status, stage, created_by, updated_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,'not-started',
+                 CASE WHEN cardinality($12::uuid[]) = 0 THEN 'na' ELSE 'not-started' END,
+                 'unscheduled',$13,$13)
+         RETURNING id`,
+        [
+          access.id,
+          values.scheduledAt,
+          values.customer,
+          values.unit,
+          values.stockNumber,
+          values.vinLast6,
+          demoTech?.id || null,
+          pdiTech?.id || null,
+          demoTech?.display_name || null,
+          pdiTech?.display_name || null,
+          values.pdiStatus,
+          values.protectionCatalogIds,
+          identity.id,
+        ],
+      );
+      const demoId = created.rows[0].id;
+
+      await ensureDefaultDetailItems(client, demoId, access.id, identity.id);
+      await syncProtectionAssignments(client, demoId, access.id, identity.id, values.protectionCatalogIds);
+      await saveSubletFromAdmin(client, demoId, identity.id, values.sublet);
+      await insertNotes(client, demoId, identity.id, values.notesToAdd);
+      await writeActivity(client, demoId, identity.id, "demo-created", null, null, values.customer, { dealershipCode });
+      await client.query("COMMIT");
+      sendJson(res, 201, { ok: true, id: demoId });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const demoUpdateMatch = /^\/api\/staff\/demos\/([^/]+)$/.exec(url.pathname);
+  if (req.method === "PATCH" && demoUpdateMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const values = validateDemoPayload(body);
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, demoUpdateMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "manageDemos");
+      const demoTech = await resolveEmployeeForDealership(client, demo.dealership_id, values.demoTech);
+      const pdiTech = await resolveEmployeeForDealership(client, demo.dealership_id, values.pdiTech);
+      await validateProtectionCatalogIds(client, demo.dealership_id, values.protectionCatalogIds);
+
+      await client.query(
+        `UPDATE demo_records
+         SET scheduled_at = $2,
+             customer_name = $3,
+             unit_description = $4,
+             stock_number = $5,
+             vin_last6 = $6,
+             demo_tech_employee_id = $7,
+             pdi_tech_employee_id = $8,
+             demo_tech_name_snapshot = $9,
+             pdi_tech_name_snapshot = $10,
+             pdi_status = $11,
+             service_status = $11,
+             propak_status = CASE WHEN cardinality($12::uuid[]) = 0 THEN 'na' ELSE propak_status END,
+             updated_by = $13
+         WHERE id = $1`,
+        [
+          demo.id,
+          values.scheduledAt,
+          values.customer,
+          values.unit,
+          values.stockNumber,
+          values.vinLast6,
+          demoTech?.id || null,
+          pdiTech?.id || null,
+          demoTech?.display_name || null,
+          pdiTech?.display_name || null,
+          values.pdiStatus,
+          values.protectionCatalogIds,
+          identity.id,
+        ],
+      );
+
+      await ensureDefaultDetailItems(client, demo.id, demo.dealership_id, identity.id);
+      await syncProtectionAssignments(client, demo.id, demo.dealership_id, identity.id, values.protectionCatalogIds);
+      await saveSubletFromAdmin(client, demo.id, identity.id, values.sublet);
+      await insertNotes(client, demo.id, identity.id, values.notesToAdd);
+      await writeActivity(client, demo.id, identity.id, "demo-updated", null, null, values.customer);
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true, id: demo.id });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
     }
     return;
   }
