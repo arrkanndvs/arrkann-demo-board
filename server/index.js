@@ -60,6 +60,28 @@ function dealershipCodeFromUrl(url) {
   return requested;
 }
 
+function aggregateWorkStatus(workItems, category) {
+  const items = workItems.filter((item) => item.category === category);
+  if (items.length === 0) return category === "protection" ? "na" : "not-started";
+  if (items.every((item) => item.status === "complete")) return "complete";
+  if (items.some((item) => item.status === "complete")) return "in-progress";
+  return "not-started";
+}
+
+function deriveStage({ pdiStatus, detailStatus, protectionStatus, incompleteSublets, pdiTech }) {
+  const detailComplete = detailStatus === "complete";
+  const protectionComplete = protectionStatus === "complete" || protectionStatus === "na";
+  const allWorkComplete = detailComplete && protectionComplete;
+
+  if (pdiStatus === "complete" && allWorkComplete && incompleteSublets === 0) return "complete";
+  if (pdiStatus === "in-progress") return "in-pdi";
+  if (pdiStatus === "complete" && allWorkComplete && incompleteSublets > 0) return "work-remains";
+  if (pdiStatus === "complete" && (detailStatus === "in-progress" || protectionStatus === "in-progress")) return "in-detail";
+  if (pdiStatus === "complete") return "ready-detail";
+  if (pdiTech && pdiTech !== "—") return "queued";
+  return "unscheduled";
+}
+
 async function loadBootstrap(dealershipCode) {
   if (!pool) {
     const error = new Error("DATABASE_URL is not configured");
@@ -109,11 +131,10 @@ async function loadBootstrap(dealershipCode) {
          dr.vin_last6,
          COALESCE(dt.display_name, dr.demo_tech_name_snapshot, '—') AS demo_tech,
          COALESCE(pt.display_name, dr.pdi_tech_name_snapshot, '—') AS pdi_tech,
-         dr.stage,
-         dr.service_status,
-         dr.clean_status,
-         dr.propak_status,
-         dr.blocker,
+         dr.pdi_status,
+         COALESCE(work.work_items, '[]'::json) AS work_items,
+         COALESCE(notes.notes, '[]'::json) AS notes,
+         COALESCE(subsum.incomplete_count, 0)::int AS incomplete_sublet_count,
          sub.id AS sublet_id,
          sub.sublet_type,
          sub.status AS sublet_status,
@@ -121,6 +142,43 @@ async function loadBootstrap(dealershipCode) {
        FROM demo_records dr
        LEFT JOIN employees dt ON dt.id = dr.demo_tech_employee_id
        LEFT JOIN employees pt ON pt.id = dr.pdi_tech_employee_id
+       LEFT JOIN LATERAL (
+         SELECT json_agg(
+           json_build_object(
+             'id', dwi.id,
+             'catalogId', dwi.catalog_item_id,
+             'name', dwi.display_name_snapshot,
+             'category', dwi.category_snapshot,
+             'status', dwi.status,
+             'completedAt', dwi.completed_at
+           )
+           ORDER BY COALESCE(c.display_order, 9999), dwi.created_at
+         ) AS work_items
+         FROM demo_work_items dwi
+         LEFT JOIN demo_work_catalog c ON c.id = dwi.catalog_item_id
+         WHERE dwi.demo_id = dr.id
+           AND dwi.archived_at IS NULL
+       ) work ON true
+       LEFT JOIN LATERAL (
+         SELECT json_agg(
+           json_build_object(
+             'id', dn.id,
+             'type', dn.note_type,
+             'body', dn.body,
+             'createdAt', dn.created_at
+           )
+           ORDER BY dn.created_at
+         ) AS notes
+         FROM demo_notes dn
+         WHERE dn.demo_id = dr.id
+           AND dn.is_active = true
+       ) notes ON true
+       LEFT JOIN LATERAL (
+         SELECT count(*) FILTER (WHERE ds.status <> 'complete') AS incomplete_count
+         FROM demo_sublets ds
+         WHERE ds.demo_id = dr.id
+           AND ds.archived_at IS NULL
+       ) subsum ON true
        LEFT JOIN LATERAL (
          SELECT ds.id, ds.sublet_type, ds.status, ds.scheduled_at
          FROM demo_sublets ds
@@ -181,30 +239,59 @@ async function loadBootstrap(dealershipCode) {
       [store.id, store.timezone],
     );
 
+    const catalogResult = await client.query(
+      `SELECT id, code, display_name, category, default_assigned, is_system, display_order
+       FROM demo_work_catalog
+       WHERE is_active = true
+         AND (dealership_id IS NULL OR dealership_id = $1)
+       ORDER BY category, display_order, display_name`,
+      [store.id],
+    );
+
     await client.query("COMMIT");
 
-    const demos = demoResult.rows.map((row) => ({
-      id: row.id,
-      scheduledAt: row.scheduled_at,
-      customer: row.customer_name,
-      unit: row.unit_description,
-      stockNumber: row.stock_number,
-      vinLast6: row.vin_last6,
-      demoTech: row.demo_tech,
-      pdiTech: row.pdi_tech,
-      stage: row.stage,
-      service: row.service_status,
-      detail: row.clean_status,
-      protection: row.propak_status,
-      blocker: row.blocker || undefined,
-      sublet: row.sublet_id
-        ? {
-            type: row.sublet_type,
-            status: row.sublet_status,
-            scheduledAt: row.sublet_scheduled_at || undefined,
-          }
-        : undefined,
-    }));
+    const demos = demoResult.rows.map((row) => {
+      const workItems = Array.isArray(row.work_items) ? row.work_items : [];
+      const notes = Array.isArray(row.notes) ? row.notes : [];
+      const detail = aggregateWorkStatus(workItems, "detail");
+      const protection = aggregateWorkStatus(workItems, "protection");
+      const blocker = [...notes].reverse().find((note) => note.type === "blocker")?.body;
+      const stage = deriveStage({
+        pdiStatus: row.pdi_status,
+        detailStatus: detail,
+        protectionStatus: protection,
+        incompleteSublets: Number(row.incomplete_sublet_count || 0),
+        pdiTech: row.pdi_tech,
+      });
+
+      return {
+        id: row.id,
+        scheduledAt: row.scheduled_at,
+        customer: row.customer_name,
+        unit: row.unit_description,
+        stockNumber: row.stock_number,
+        vinLast6: row.vin_last6,
+        demoTech: row.demo_tech,
+        pdiTech: row.pdi_tech,
+        pdiStatus: row.pdi_status,
+        workItems,
+        notes,
+        stage,
+        // Compatibility rollups for the current TV grid. These values now come
+        // from the new workflow model rather than legacy database columns.
+        service: row.pdi_status,
+        detail,
+        protection,
+        blocker: blocker || undefined,
+        sublet: row.sublet_id
+          ? {
+              type: row.sublet_type,
+              status: row.sublet_status,
+              scheduledAt: row.sublet_scheduled_at || undefined,
+            }
+          : undefined,
+      };
+    });
 
     const notices = noticeResult.rows.map((row) => ({
       id: row.id,
@@ -260,6 +347,15 @@ async function loadBootstrap(dealershipCode) {
         noticesEnabled: store.notices_enabled,
       },
       demos,
+      workCatalog: catalogResult.rows.map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.display_name,
+        category: row.category,
+        defaultAssigned: row.default_assigned,
+        isSystem: row.is_system,
+        displayOrder: row.display_order,
+      })),
       kpi,
       notices,
       generatedAt: new Date().toISOString(),
