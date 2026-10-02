@@ -2990,3 +2990,375 @@ button, input, select { font: inherit; }
     grid-column: auto;
   }
 }
+
+
+/* Staff workflow refinement: PDI is Service; Detail/Protection are checklists. */
+.shop-job__pdi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e4eae9;
+  background: #f8faf9;
+}
+
+.shop-job__pdi > div {
+  display: grid;
+  gap: 2px;
+}
+
+.shop-job__pdi span {
+  color: var(--night-sky);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.shop-job__pdi small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.shop-pdi-button {
+  min-width: 120px;
+  border: 1px solid #c7d5d3;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.shop-pdi-button--not-started { background: #f3f6f5; color: #53676a; }
+.shop-pdi-button--in-progress { background: #fff1c9; color: #6c5100; border-color: #e7c96d; }
+.shop-pdi-button--complete { background: #def1e4; color: #1f6a43; border-color: #9fc9ad; }
+
+.shop-work {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e4eae9;
+}
+
+.shop-work__group {
+  min-width: 0;
+  border: 1px solid #d5dfdd;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.shop-work__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 11px;
+  background: #f4f7f6;
+  border-bottom: 1px solid #e0e7e5;
+}
+
+.shop-work__heading strong {
+  color: var(--night-sky);
+  font-size: 12px;
+}
+
+.shop-work__heading span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.shop-work__items {
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+}
+
+.shop-work-item {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  border: 1px solid #d7e0de;
+  border-radius: 8px;
+  padding: 8px 9px;
+  background: #fff;
+  color: #344d51;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shop-work-item i {
+  width: 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid #aebdbb;
+  border-radius: 5px;
+  background: white;
+  color: white;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.shop-work-item span {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop-work-item--complete {
+  border-color: #afd0ba;
+  background: #f1faf4;
+  color: #1f6a43;
+}
+
+.shop-work-item--complete i {
+  border-color: #2d8a58;
+  background: #2d8a58;
+}
+
+.shop-work__none {
+  padding: 8px 9px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.shop-job__sublet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e4eae9;
+  background: #fffaf2;
+}
+
+.shop-job__sublet > div {
+  display: grid;
+  gap: 2px;
+}
+
+.shop-job__sublet strong {
+  color: #7a5711;
+  font-size: 10px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.shop-job__sublet span {
+  color: #5b4b28;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.shop-sublet {
+  border: 1px solid #dfc482;
+  border-radius: 999px;
+  padding: 7px 10px;
+  background: white;
+  color: #725600;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.shop-sublet--complete {
+  border-color: #9fc9ad;
+  background: #def1e4;
+  color: #1f6a43;
+}
+
+.shop-job__communication {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 16px;
+}
+
+.shop-job__communication > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.shop-job__communication strong {
+  color: var(--night-sky);
+  font-size: 12px;
+}
+
+.shop-job__communication span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.shop-job__communication .shop-job__actions {
+  padding: 0;
+}
+
+.admin-editor__help {
+  margin: -2px 0 10px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.admin-status-grid--single {
+  grid-template-columns: 1fr;
+}
+
+.admin-assignment-list {
+  display: grid;
+  gap: 7px;
+}
+
+.admin-assignment {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 9px;
+  border: 1px solid #d7e0de;
+  border-radius: 8px;
+  background: #f7faf9;
+}
+
+.admin-assignment i {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: #2d8a58;
+  color: white;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.admin-assignment span {
+  color: #314b4f;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.admin-assignment small {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.admin-protection-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.admin-protection-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 9px;
+  border: 1px solid #d7e0de;
+  border-radius: 8px;
+  background: white;
+  color: #41575b;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-protection-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.admin-protection-option--selected {
+  border-color: #91bab3;
+  background: #eef7f5;
+  color: var(--night-sky);
+}
+
+.admin-note-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.admin-note {
+  display: grid;
+  gap: 3px;
+  padding: 8px 9px;
+  border-left: 4px solid #75a6ad;
+  border-radius: 7px;
+  background: #edf5f5;
+}
+
+.admin-note strong {
+  color: var(--night-sky);
+  font-size: 8px;
+  letter-spacing: .04em;
+}
+
+.admin-note span {
+  color: #344d51;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-note--blocker {
+  border-left-color: var(--risk);
+  background: #fff1ef;
+}
+
+.admin-note--blocker strong,
+.admin-note--blocker span {
+  color: #8b342d;
+}
+
+.admin-note-composer {
+  display: grid;
+  gap: 7px;
+}
+
+.admin-note-composer textarea {
+  min-height: 66px;
+  resize: vertical;
+  border: 1px solid #cbd8d6;
+  border-radius: 8px;
+  padding: 8px 9px;
+  font: inherit;
+}
+
+.admin-note-composer > button {
+  justify-self: end;
+  border: 1px solid #b9cdca;
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: white;
+  color: var(--night-sky);
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+@media (max-width: 850px) {
+  .shop-work {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-job__communication {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-protection-grid {
+    grid-template-columns: 1fr;
+  }
+}
