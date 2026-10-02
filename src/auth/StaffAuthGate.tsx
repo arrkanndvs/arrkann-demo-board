@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { StaffPage, type StaffIdentity } from "../app/StaffPage";
-import { authClient, getStaffJwt } from "./authClient";
+import { authClient, getAuthJwtToken } from "./authClient";
 
 function apiBaseUrl() {
   const value = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -10,7 +10,7 @@ function apiBaseUrl() {
 
 async function loadStaffIdentity(): Promise<StaffIdentity> {
   if (!authClient) throw new Error("Neon Auth is not configured");
-  const token = await getStaffJwt();
+  const token = await getAuthJwtToken();
   if (!token) throw new Error("No authenticated token is available");
 
   const response = await fetch(`${apiBaseUrl()}/api/staff/me`, {
