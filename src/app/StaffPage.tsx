@@ -31,7 +31,7 @@ interface StaffWorkItem {
   complete: boolean;
 }
 
-interface StaffDemo extends DemoRecord {
+interface StaffDemo extends Omit<DemoRecord, "workItems" | "notes"> {
   pdi: PdiStatus;
   workItems: StaffWorkItem[];
   notes: StaffNote[];
@@ -177,7 +177,9 @@ function toDateTimeLocal(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function emptyDraft(detailCatalog: DisplayWorkCatalogItem[] = defaultDetailCatalog): DemoDraft {
+function emptyDraft(
+  detailCatalog: Array<Pick<DisplayWorkCatalogItem, "id" | "name" | "category">> = defaultDetailCatalog,
+): DemoDraft {
   const scheduled = new Date();
   scheduled.setMinutes(0, 0, 0);
   scheduled.setHours(scheduled.getHours() + 1);
