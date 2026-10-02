@@ -169,7 +169,7 @@ function ConfiguredAuthGate() {
   useEffect(() => {
     let mounted = true;
 
-    authClient!.getSession()
+    (authClient as any).getSession()
       .then((result) => {
         if (!mounted) return;
         setSessionState(result.data ? "signed-in" : "signed-out");
