@@ -462,6 +462,7 @@ async function loadBootstrap(dealershipCode) {
         blocker: blocker || undefined,
         sublet: row.sublet_id
           ? {
+              id: row.sublet_id,
               type: row.sublet_type,
               status: row.sublet_status,
               scheduledAt: row.sublet_scheduled_at || undefined,
