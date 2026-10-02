@@ -1,5 +1,15 @@
 import type { DemoRecord, NoticeItem } from "../types";
 
+export interface DisplayWorkCatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  category: "detail" | "protection";
+  defaultAssigned: boolean;
+  isSystem: boolean;
+  displayOrder: number;
+}
+
 export interface DisplayKpi {
   id: string;
   periodStart: string;
@@ -37,6 +47,7 @@ export interface DisplayBootstrap {
     noticesEnabled: boolean;
   };
   demos: DemoRecord[];
+  workCatalog: DisplayWorkCatalogItem[];
   notices: Array<NoticeItem & {
     displaySeconds?: number;
     audienceScope?: "dealership" | "selected" | "corporate";
@@ -72,8 +83,22 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
   }
 
   const payload = await response.json() as Omit<DisplayBootstrap, "demos" | "notices"> & {
-    demos: Array<Omit<DemoRecord, "scheduledAt" | "sublet"> & {
+    demos: Array<Omit<DemoRecord, "scheduledAt" | "sublet" | "workItems" | "notes"> & {
       scheduledAt: string;
+      workItems?: Array<{
+        id: string;
+        catalogId: string;
+        name: string;
+        category: "detail" | "protection";
+        status: "not-started" | "complete";
+        completedAt?: string | null;
+      }>;
+      notes?: Array<{
+        id: string;
+        type: "note" | "blocker";
+        body: string;
+        createdAt?: string | null;
+      }>;
       sublet?: {
         type: string;
         status: "required" | "scheduled" | "complete";
@@ -93,6 +118,14 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
     demos: payload.demos.map((demo) => ({
       ...demo,
       scheduledAt: new Date(demo.scheduledAt),
+      workItems: demo.workItems?.map((item) => ({
+        ...item,
+        completedAt: item.completedAt ? new Date(item.completedAt) : undefined,
+      })),
+      notes: demo.notes?.map((note) => ({
+        ...note,
+        createdAt: note.createdAt ? new Date(note.createdAt) : undefined,
+      })),
       sublet: demo.sublet
         ? {
             ...demo.sublet,
