@@ -352,16 +352,25 @@ function WorkChecklist({
 function ShopPage({
   demos,
   dealershipName,
-  updateDemo,
+  onPdiChange,
+  onWorkItemChange,
+  onSubletChange,
+  onAddNote,
+  onResolveNote,
 }: {
   demos: StaffDemo[];
   dealershipName: string;
-  updateDemo: (id: string, updater: (demo: StaffDemo) => StaffDemo) => void;
+  onPdiChange: (demoId: string, status: PdiStatus) => Promise<void>;
+  onWorkItemChange: (demoId: string, catalogId: string, complete: boolean) => Promise<void>;
+  onSubletChange: (demoId: string, subletId: string, status: SubletStatus) => Promise<void>;
+  onAddNote: (demoId: string, kind: NoteKind, body: string) => Promise<void>;
+  onResolveNote: (demoId: string, noteId: string) => Promise<void>;
 }) {
   const [range, setRange] = useState<"today" | "week" | "all">("today");
   const [noteDemoId, setNoteDemoId] = useState<string | null>(null);
   const [noteKind, setNoteKind] = useState<NoteKind>("note");
   const [noteBody, setNoteBody] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
 
   const now = new Date();
   const start = new Date(now);
@@ -375,41 +384,38 @@ function ShopPage({
     return demo.scheduledAt >= start && demo.scheduledAt < new Date(start.getTime() + 86_400_000);
   }), [demos, range, start.getTime(), weekEnd.getTime()]);
 
-  function addNote(event: FormEvent, demoId: string) {
+  async function addNote(event: FormEvent, demoId: string) {
     event.preventDefault();
     const body = noteBody.trim();
-    if (!body) return;
+    if (!body || savingNote) return;
 
-    updateDemo(demoId, (demo) => ({
-      ...demo,
-      notes: [...demo.notes, {
-        id: `${demo.id}-preview-${Date.now()}`,
-        kind: noteKind,
-        body,
-      }],
-    }));
-
-    setNoteBody("");
-    setNoteDemoId(null);
-    setNoteKind("note");
+    setSavingNote(true);
+    try {
+      await onAddNote(demoId, noteKind, body);
+      setNoteBody("");
+      setNoteDemoId(null);
+      setNoteKind("note");
+    } finally {
+      setSavingNote(false);
+    }
   }
 
   return (
     <>
       <div className="staff-app__title-row">
         <div>
-          <span className="eyebrow">{dealershipName} · Technician Preview</span>
+          <span className="eyebrow">{dealershipName} · Technician</span>
           <h1>Shop Status</h1>
-          <p>Technicians can update PDI, complete assigned Detail/Protection work, and add Notes or Blockers. Demo information is read-only.</p>
+          <p>Update PDI, complete assigned Detail/Protection work, and add Notes or Blockers. Demo information is read-only.</p>
         </div>
         <div className="staff-app__view-links">
           <a href="/?view=board&layout=landscape">Open TV Board</a>
         </div>
       </div>
 
-      <div className="staff-preview-banner">
-        <strong>WORKFLOW PREVIEW</strong>
-        <span>These controls are interactive so we can test the design, but changes on this page are not saved to Neon yet.</span>
+      <div className="staff-preview-banner staff-preview-banner--live">
+        <strong>LIVE WORKFLOW</strong>
+        <span>Changes save to Neon and are reflected on the Demo Board automatically.</span>
       </div>
 
       <div className="shop-toolbar">
@@ -456,16 +462,13 @@ function ShopPage({
                 <button
                   type="button"
                   className={`shop-pdi-button shop-pdi-button--${demo.pdi}`}
-                  onClick={() => updateDemo(demo.id, (current) => ({
-                    ...current,
-                    pdi: cycleStatus(current.pdi, pdiOptions),
-                  }))}
+                  onClick={() => void onPdiChange(demo.id, cycleStatus(demo.pdi, pdiOptions))}
                 >
                   {statusLabel(demo.pdi)}
                 </button>
               </div>
 
-              <WorkChecklist demo={demo} updateDemo={updateDemo} />
+              <WorkChecklist demo={demo} onWorkItemChange={onWorkItemChange} />
 
               {demo.sublet && (
                 <div className="shop-job__sublet">
@@ -476,12 +479,15 @@ function ShopPage({
                   <button
                     type="button"
                     className={`shop-sublet shop-sublet--${demo.sublet.status}`}
-                    onClick={() => updateDemo(demo.id, (current) => ({
-                      ...current,
-                      sublet: current.sublet
-                        ? { ...current.sublet, status: cycleStatus(current.sublet.status, subletOptions) }
-                        : undefined,
-                    }))}
+                    disabled={!demo.sublet.id}
+                    onClick={() => {
+                      if (!demo.sublet?.id) return;
+                      void onSubletChange(
+                        demo.id,
+                        demo.sublet.id,
+                        cycleStatus(demo.sublet.status, subletOptions),
+                      );
+                    }}
                   >
                     {statusLabel(demo.sublet.status)}
                   </button>
@@ -491,7 +497,7 @@ function ShopPage({
               <div className="shop-job__communication">
                 <div>
                   <strong>Job Notes & Blockers</strong>
-                  <span>Visible to the shop and on the Demo Board when relevant.</span>
+                  <span>Blockers place the job At Risk on the Demo Board.</span>
                 </div>
                 <div className="shop-job__actions">
                   <button type="button" onClick={() => {
@@ -513,6 +519,13 @@ function ShopPage({
                     <div className="shop-note shop-note--blocker" key={note.id}>
                       <strong>BLOCKER / AT RISK</strong>
                       <span>{note.body}</span>
+                      <button
+                        type="button"
+                        className="shop-note__resolve"
+                        onClick={() => void onResolveNote(demo.id, note.id)}
+                      >
+                        Resolve
+                      </button>
                     </div>
                   ))}
                   {notes.map((note) => (
@@ -525,7 +538,7 @@ function ShopPage({
               )}
 
               {noteDemoId === demo.id && (
-                <form className="shop-note-composer" onSubmit={(event) => addNote(event, demo.id)}>
+                <form className="shop-note-composer" onSubmit={(event) => void addNote(event, demo.id)}>
                   <div className="shop-note-composer__kind">
                     <button type="button" className={noteKind === "note" ? "is-active" : ""} onClick={() => setNoteKind("note")}>Job Note</button>
                     <button type="button" className={noteKind === "blocker" ? "is-active is-blocker" : ""} onClick={() => setNoteKind("blocker")}>Blocker / At Risk</button>
@@ -540,7 +553,9 @@ function ShopPage({
                   />
                   <div className="shop-note-composer__actions">
                     <button type="button" onClick={() => setNoteDemoId(null)}>Cancel</button>
-                    <button type="submit" className="is-primary">Add to Preview</button>
+                    <button type="submit" className="is-primary" disabled={savingNote}>
+                      {savingNote ? "Saving…" : "Add Note"}
+                    </button>
                   </div>
                 </form>
               )}
