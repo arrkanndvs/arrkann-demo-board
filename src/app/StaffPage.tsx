@@ -91,6 +91,7 @@ interface DemoDraft {
   workItems: StaffWorkItem[];
   subletType: string;
   subletStatus: SubletStatus;
+  subletScheduledDate: string;
   notes: StaffNote[];
 }
 
@@ -229,6 +230,12 @@ function formatDemoTime(date: Date) {
   });
 }
 
+function toDateInputValue(date?: Date) {
+  if (!date) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function toDateTimeLocal(date: Date) {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -258,6 +265,7 @@ function emptyDraft(
     })),
     subletType: "",
     subletStatus: "required",
+    subletScheduledDate: "",
     notes: [],
   };
 }
@@ -276,6 +284,7 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
     workItems: demo.workItems.map((item) => ({ ...item })),
     subletType: demo.sublet?.type ?? "",
     subletStatus: demo.sublet?.status ?? "required",
+    subletScheduledDate: toDateInputValue(demo.sublet?.scheduledAt),
     notes: demo.notes.map((note) => ({ ...note })),
   };
 }
@@ -381,7 +390,7 @@ function ShopPage({
   onPdiChange: (demoId: string, status: PdiStatus) => Promise<void>;
   onDetailChange: (demoId: string, status: "in-progress") => Promise<void>;
   onWorkItemChange: (demoId: string, catalogId: string, complete: boolean) => Promise<void>;
-  onSubletChange: (demoId: string, subletId: string, status: SubletStatus) => Promise<void>;
+  onSubletChange: (demoId: string, subletId: string, status: SubletStatus, scheduledDate?: string) => Promise<void>;
   onAddNote: (demoId: string, kind: NoteKind, body: string) => Promise<void>;
   onResolveNote: (demoId: string, noteId: string) => Promise<void>;
 }) {
@@ -526,21 +535,37 @@ function ShopPage({
                     <strong>Sublet</strong>
                     <span>{demo.sublet.type}</span>
                   </div>
-                  <button
-                    type="button"
-                    className={`shop-sublet shop-sublet--${demo.sublet.status}`}
-                    disabled={!demo.sublet.id}
-                    onClick={() => {
-                      if (!demo.sublet?.id) return;
-                      void onSubletChange(
-                        demo.id,
-                        demo.sublet.id,
-                        cycleStatus(demo.sublet.status, subletOptions),
-                      );
-                    }}
-                  >
-                    {statusLabel(demo.sublet.status)}
-                  </button>
+                  <div className="shop-sublet__controls">
+                    {demo.sublet.status === "scheduled" && demo.sublet.id && (
+                      <input
+                        className="shop-sublet__date"
+                        type="date"
+                        aria-label="Sublet scheduled date"
+                        value={toDateInputValue(demo.sublet.scheduledAt)}
+                        onChange={(event) => void onSubletChange(
+                          demo.id,
+                          demo.sublet!.id!,
+                          "scheduled",
+                          event.target.value,
+                        )}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className={`shop-sublet shop-sublet--${demo.sublet.status}`}
+                      disabled={!demo.sublet.id}
+                      onClick={() => {
+                        if (!demo.sublet?.id) return;
+                        void onSubletChange(
+                          demo.id,
+                          demo.sublet.id,
+                          cycleStatus(demo.sublet.status, subletOptions),
+                        );
+                      }}
+                    >
+                      {statusLabel(demo.sublet.status)}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -734,6 +759,7 @@ function DemoManagementPage({
             id: existing?.sublet?.id,
             type: draft.subletType.trim(),
             status: draft.subletStatus,
+            scheduledDate: draft.subletScheduledDate || undefined,
           }
         : null,
       notesToAdd,
@@ -920,11 +946,31 @@ function DemoManagementPage({
                     <span>Sublet Type</span>
                     <input value={draft.subletType} onChange={(event) => setDraft({ ...draft, subletType: event.target.value })} placeholder="Leave blank if no sublet" />
                   </label>
-                  <label className="admin-field admin-field--wide">
+                  <label className="admin-field">
                     <span>Status</span>
-                    <select value={draft.subletStatus} onChange={(event) => setDraft({ ...draft, subletStatus: event.target.value as SubletStatus })} disabled={!draft.subletType.trim()}>
+                    <select
+                      value={draft.subletStatus}
+                      onChange={(event) => {
+                        const status = event.target.value as SubletStatus;
+                        setDraft({
+                          ...draft,
+                          subletStatus: status,
+                          subletScheduledDate: status === "required" ? "" : draft.subletScheduledDate,
+                        });
+                      }}
+                      disabled={!draft.subletType.trim()}
+                    >
                       {subletOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}
                     </select>
+                  </label>
+                  <label className="admin-field">
+                    <span>Scheduled Date</span>
+                    <input
+                      type="date"
+                      value={draft.subletScheduledDate}
+                      onChange={(event) => setDraft({ ...draft, subletScheduledDate: event.target.value })}
+                      disabled={!draft.subletType.trim() || draft.subletStatus === "required"}
+                    />
                   </label>
                 </div>
               </div>
@@ -1115,14 +1161,29 @@ export function StaffPage({
     }
   }
 
-  async function persistSublet(demoId: string, subletId: string, status: SubletStatus) {
+  async function persistSublet(
+    demoId: string,
+    subletId: string,
+    status: SubletStatus,
+    scheduledDate?: string,
+  ) {
     updateDemoLocal(demoId, (demo) => ({
       ...demo,
-      sublet: demo.sublet ? { ...demo.sublet, status } : undefined,
+      sublet: demo.sublet
+        ? {
+            ...demo.sublet,
+            status,
+            scheduledAt: scheduledDate
+              ? new Date(`${scheduledDate}T12:00:00`)
+              : status === "required"
+                ? undefined
+                : demo.sublet.scheduledAt,
+          }
+        : undefined,
     }));
 
     try {
-      await updateSubletStatus(demoId, subletId, status);
+      await updateSubletStatus(demoId, subletId, status, scheduledDate);
     } catch (error) {
       await recoverFromWriteError(error);
     }
