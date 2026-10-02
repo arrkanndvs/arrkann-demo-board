@@ -100,6 +100,7 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
         createdAt?: string | null;
       }>;
       sublet?: {
+        id?: string;
         type: string;
         status: "required" | "scheduled" | "complete";
         scheduledAt?: string;
