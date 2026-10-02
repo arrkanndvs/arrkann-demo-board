@@ -107,6 +107,7 @@ function permissionsForRole(role, globalRole) {
   return {
     shop: technician,
     updatePdi: technician,
+    updateDetail: technician,
     updateWorkItems: technician,
     updateSublets: technician,
     addNotesAndBlockers: technician,
@@ -253,7 +254,7 @@ function deriveStage({ pdiStatus, detailStatus, protectionStatus, incompleteSubl
   if (pdiStatus === "complete" && allWorkComplete && incompleteSublets === 0) return "complete";
   if (pdiStatus === "in-progress") return "in-pdi";
   if (pdiStatus === "complete" && allWorkComplete && incompleteSublets > 0) return "work-remains";
-  if (pdiStatus === "complete" && (detailStatus === "in-progress" || protectionStatus === "in-progress")) return "in-detail";
+  if (pdiStatus === "complete" && detailStatus === "in-progress") return "in-detail";
   if (pdiStatus === "complete") return "ready-detail";
   if (pdiTech && pdiTech !== "—") return "queued";
   return "unscheduled";
@@ -309,6 +310,8 @@ async function loadBootstrap(dealershipCode) {
          COALESCE(dt.display_name, dr.demo_tech_name_snapshot, '—') AS demo_tech,
          COALESCE(pt.display_name, dr.pdi_tech_name_snapshot, '—') AS pdi_tech,
          dr.pdi_status,
+         dr.detail_status,
+         dr.detail_claimed_at,
          COALESCE(work.work_items, '[]'::json) AS work_items,
          COALESCE(notes.notes, '[]'::json) AS notes,
          COALESCE(subsum.incomplete_count, 0)::int AS incomplete_sublet_count,
@@ -430,12 +433,15 @@ async function loadBootstrap(dealershipCode) {
     const demos = demoResult.rows.map((row) => {
       const workItems = Array.isArray(row.work_items) ? row.work_items : [];
       const notes = Array.isArray(row.notes) ? row.notes : [];
-      const detail = aggregateWorkStatus(workItems, "detail");
+      const detailWorkStatus = aggregateWorkStatus(workItems, "detail");
+      const detail = row.detail_status === "in-progress" && detailWorkStatus === "not-started"
+        ? "in-progress"
+        : detailWorkStatus;
       const protection = aggregateWorkStatus(workItems, "protection");
       const blocker = [...notes].reverse().find((note) => note.type === "blocker")?.body;
       const stage = deriveStage({
         pdiStatus: row.pdi_status,
-        detailStatus: detail,
+        detailStatus: row.detail_status,
         protectionStatus: protection,
         incompleteSublets: Number(row.incomplete_sublet_count || 0),
         pdiTech: row.pdi_tech,
@@ -451,6 +457,8 @@ async function loadBootstrap(dealershipCode) {
         demoTech: row.demo_tech,
         pdiTech: row.pdi_tech,
         pdiStatus: row.pdi_status,
+        detailStatus: row.detail_status,
+        detailClaimedAt: row.detail_claimed_at || undefined,
         workItems,
         notes,
         stage,
@@ -593,7 +601,7 @@ function requireDealershipPermission(identity, dealershipId, permission) {
 
 async function loadDemoForWrite(client, demoId) {
   const result = await client.query(
-    `SELECT id, dealership_id, pdi_status, customer_name, scheduled_at
+    `SELECT id, dealership_id, pdi_status, detail_status, detail_claimed_at, customer_name, scheduled_at
      FROM demo_records
      WHERE id = $1
        AND archived_at IS NULL
@@ -619,6 +627,69 @@ async function writeActivity(client, demoId, actorUserId, eventType, fieldName, 
       JSON.stringify(metadata),
     ],
   );
+}
+
+async function syncDetailStatusFromWork(client, demoId, actorUserId) {
+  const stateResult = await client.query(
+    `SELECT detail_status, detail_claimed_at
+     FROM demo_records
+     WHERE id = $1
+     FOR UPDATE`,
+    [demoId],
+  );
+  if (stateResult.rowCount === 0) throw httpError(404, "Demo not found", "DEMO_NOT_FOUND");
+
+  const workResult = await client.query(
+    `SELECT
+       count(*) FILTER (
+         WHERE archived_at IS NULL
+           AND category_snapshot IN ('detail', 'protection')
+       )::int AS assigned_count,
+       count(*) FILTER (
+         WHERE archived_at IS NULL
+           AND category_snapshot IN ('detail', 'protection')
+           AND status = 'complete'
+       )::int AS completed_count
+     FROM demo_work_items
+     WHERE demo_id = $1`,
+    [demoId],
+  );
+
+  const current = stateResult.rows[0];
+  const assigned = Number(workResult.rows[0]?.assigned_count || 0);
+  const completed = Number(workResult.rows[0]?.completed_count || 0);
+  const next = assigned > 0 && assigned === completed
+    ? "complete"
+    : (
+        current.detail_status === "in-progress"
+        || current.detail_status === "complete"
+        || current.detail_claimed_at
+        || completed > 0
+      )
+      ? "in-progress"
+      : "not-started";
+
+  if (next !== current.detail_status) {
+    await client.query(
+      `UPDATE demo_records
+       SET detail_status = $2,
+           updated_by = $3
+       WHERE id = $1`,
+      [demoId, next, actorUserId],
+    );
+    await writeActivity(
+      client,
+      demoId,
+      actorUserId,
+      "detail-status-changed",
+      "detail_status",
+      current.detail_status,
+      next,
+      { automatic: true },
+    );
+  }
+
+  return next;
 }
 
 async function resolveEmployeeForDealership(client, dealershipId, displayName) {
@@ -975,6 +1046,59 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const detailMatch = /^\/api\/staff\/demos\/([^/]+)\/detail$/.exec(url.pathname);
+  if (req.method === "PATCH" && detailMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const status = body.status;
+      if (!["not-started", "in-progress"].includes(status)) {
+        throw httpError(400, "Detail can only be claimed In Detail or reset to Not Started", "INVALID_DETAIL_STATUS");
+      }
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const demo = await loadDemoForWrite(client, detailMatch[1]);
+      requireDealershipPermission(identity, demo.dealership_id, "updateDetail");
+
+      if (status === "in-progress" && demo.pdi_status !== "complete") {
+        throw httpError(409, "PDI must be complete before Detail can claim this unit", "PDI_NOT_COMPLETE");
+      }
+
+      await client.query(
+        `UPDATE demo_records
+         SET detail_status = $2,
+             detail_claimed_by = CASE WHEN $2 = 'in-progress' THEN $3::uuid ELSE NULL END,
+             detail_claimed_at = CASE WHEN $2 = 'in-progress' THEN now() ELSE NULL END,
+             updated_by = $3
+         WHERE id = $1`,
+        [demo.id, status, identity.id],
+      );
+
+      await writeActivity(
+        client,
+        demo.id,
+        identity.id,
+        status === "in-progress" ? "detail-claimed" : "detail-unclaimed",
+        "detail_status",
+        demo.detail_status,
+        status,
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true, status });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
   const workItemMatch = /^\/api\/staff\/demos\/([^/]+)\/work-items\/([^/]+)$/.exec(url.pathname);
   if (req.method === "PATCH" && workItemMatch) {
     let client;
@@ -1013,6 +1137,7 @@ const server = http.createServer(async (req, res) => {
         [item.id, status, identity.id],
       );
       await writeActivity(client, demo.id, identity.id, "work-item-status-changed", item.display_name_snapshot, item.status, status);
+      await syncDetailStatusFromWork(client, demo.id, identity.id);
       await client.query("COMMIT");
       sendJson(res, 200, { ok: true, status });
     } catch (error) {
@@ -1193,6 +1318,7 @@ const server = http.createServer(async (req, res) => {
 
       await ensureDefaultDetailItems(client, demoId, access.id, identity.id);
       await syncProtectionAssignments(client, demoId, access.id, identity.id, values.protectionCatalogIds);
+      await syncDetailStatusFromWork(client, demoId, identity.id);
       await saveSubletFromAdmin(client, demoId, identity.id, values.sublet);
       await insertNotes(client, demoId, identity.id, values.notesToAdd);
       await writeActivity(client, demoId, identity.id, "demo-created", null, null, values.customer, { dealershipCode });
@@ -1260,6 +1386,7 @@ const server = http.createServer(async (req, res) => {
 
       await ensureDefaultDetailItems(client, demo.id, demo.dealership_id, identity.id);
       await syncProtectionAssignments(client, demo.id, demo.dealership_id, identity.id, values.protectionCatalogIds);
+      await syncDetailStatusFromWork(client, demo.id, identity.id);
       await saveSubletFromAdmin(client, demo.id, identity.id, values.sublet);
       await insertNotes(client, demo.id, identity.id, values.notesToAdd);
       await writeActivity(client, demo.id, identity.id, "demo-updated", null, null, values.customer);
