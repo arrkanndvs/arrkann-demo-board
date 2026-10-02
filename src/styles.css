@@ -3652,3 +3652,46 @@ button, input, select { font: inherit; }
   color: var(--night-sky);
   box-shadow: 0 2px 6px rgba(14,53,59,.08);
 }
+
+
+/* Live staff workflow state */
+.staff-preview-banner--live {
+  border-color: #9fc9ad;
+  border-left-color: #2d8a58;
+  background: #f1faf4;
+  color: #1f6a43;
+}
+
+.shop-note {
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.shop-note__resolve {
+  border: 1px solid #d88a83;
+  border-radius: 7px;
+  padding: 5px 8px;
+  background: white;
+  color: #8b342d;
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.admin-save-error {
+  margin: 12px 16px 0;
+}
+
+.staff-empty .staff-primary-button {
+  margin-top: 12px;
+}
+
+@media (max-width: 720px) {
+  .shop-note {
+    grid-template-columns: 1fr auto;
+  }
+
+  .shop-note strong {
+    grid-column: 1 / -1;
+  }
+}
