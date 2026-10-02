@@ -3825,3 +3825,129 @@ button, input, select { font: inherit; }
     flex-direction: column;
   }
 }
+
+
+/* Make Sublet information readable at shop-floor viewing distance. */
+.sublet-cell {
+  overflow: visible;
+}
+
+.sublet {
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  white-space: normal;
+}
+
+.sublet-type {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.02;
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sublet-status {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 5px;
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sublet small {
+  display: block;
+  overflow: visible;
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.sublet--required .sublet-status {
+  background: rgba(217, 93, 57, .15);
+  color: #8f321d;
+}
+
+.sublet--scheduled .sublet-status {
+  background: rgba(194, 138, 0, .16);
+  color: #684900;
+}
+
+.sublet--complete .sublet-status {
+  background: rgba(47, 138, 84, .14);
+  color: #1f6a43;
+}
+
+/* Give Sublet more room in portrait while preserving all ten columns. */
+@media (max-width: 1100px) {
+  .board-shell--portrait .board-grid--header,
+  .board-shell--portrait .demo-row {
+    grid-template-columns:
+      minmax(50px, .56fr)
+      minmax(78px, .88fr)
+      minmax(150px, 1.95fr)
+      minmax(54px, .64fr)
+      minmax(48px, .56fr)
+      minmax(24px, .28fr)
+      minmax(28px, .32fr)
+      minmax(31px, .35fr)
+      minmax(92px, 1.10fr)
+      minmax(82px, .96fr);
+  }
+
+  .board-shell--portrait .sublet {
+    gap: 2px;
+  }
+
+  .board-shell--portrait .sublet-type {
+    font-size: 8.5px;
+    line-height: 1;
+  }
+
+  .board-shell--portrait .sublet-status {
+    padding: 2px 4px;
+    font-size: 7.2px;
+  }
+
+  .board-shell--portrait .sublet small {
+    font-size: 7.2px;
+  }
+}
+
+@media (max-width: 850px) {
+  .board-shell--portrait .board-grid--header,
+  .board-shell--portrait .demo-row {
+    grid-template-columns:
+      minmax(46px, .52fr)
+      minmax(68px, .80fr)
+      minmax(132px, 1.78fr)
+      minmax(46px, .58fr)
+      minmax(42px, .52fr)
+      minmax(23px, .27fr)
+      minmax(26px, .30fr)
+      minmax(28px, .33fr)
+      minmax(82px, 1.03fr)
+      minmax(72px, .87fr);
+  }
+
+  .board-shell--portrait .sublet-type {
+    font-size: 8px;
+  }
+
+  .board-shell--portrait .sublet-status,
+  .board-shell--portrait .sublet small {
+    font-size: 6.8px;
+  }
+}
