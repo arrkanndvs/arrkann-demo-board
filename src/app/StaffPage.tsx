@@ -2,9 +2,7 @@ import {
   useEffect,
   useMemo,
   useState,
-  type Dispatch,
   type FormEvent,
-  type SetStateAction,
 } from "react";
 import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
 import {
@@ -934,6 +932,7 @@ export function StaffPage({
     shop: false,
     updatePdi: false,
     updateWorkItems: false,
+    updateSublets: false,
     addNotesAndBlockers: false,
     manageDemos: false,
     manageAssignments: false,
@@ -949,13 +948,30 @@ export function StaffPage({
     ? "shop"
     : requestedSection;
   const [demos, setDemos] = useState<StaffDemo[]>([]);
-  const [dealershipName, setDealershipName] = useState("Calgary East");
+  const [dealershipName, setDealershipName] = useState(access?.name ?? "Calgary East");
   const [loading, setLoading] = useState(true);
-  const [source, setSource] = useState<"live" | "fallback">("live");
+  const [source, setSource] = useState<"live" | "error">("live");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [workCatalog, setWorkCatalog] = useState<DisplayWorkCatalogItem[]>([
     ...defaultDetailCatalog.map((item) => ({ ...item, isSystem: item.defaultAssigned })),
     ...protectionCatalog.map((item) => ({ ...item, isSystem: false })),
   ]);
+
+  async function reloadDemos() {
+    try {
+      const data = await loadDisplayBootstrap();
+      setDemos(data.demos.map(toStaffDemo));
+      setDealershipName(data.dealership.name);
+      if (data.workCatalog.length > 0) setWorkCatalog(data.workCatalog);
+      setSource("live");
+      setLoadError(null);
+    } catch (error) {
+      console.error("Unable to load live staff data.", error);
+      setSource("error");
+      setLoadError(error instanceof Error ? error.message : "Unable to load live Demo data.");
+      throw error;
+    }
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -967,12 +983,13 @@ export function StaffPage({
         setDealershipName(data.dealership.name);
         if (data.workCatalog.length > 0) setWorkCatalog(data.workCatalog);
         setSource("live");
+        setLoadError(null);
       })
       .catch((error) => {
-        console.error("Unable to load staff preview data; using local fallback.", error);
+        console.error("Unable to load live staff data.", error);
         if (!mounted) return;
-        setDemos(mockDemos.map(toStaffDemo));
-        setSource("fallback");
+        setSource("error");
+        setLoadError(error instanceof Error ? error.message : "Unable to load live Demo data.");
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -983,8 +1000,93 @@ export function StaffPage({
     };
   }, []);
 
-  function updateDemo(id: string, updater: (demo: StaffDemo) => StaffDemo) {
+  function updateDemoLocal(id: string, updater: (demo: StaffDemo) => StaffDemo) {
     setDemos((current) => current.map((demo) => demo.id === id ? updater(demo) : demo));
+  }
+
+  async function recoverFromWriteError(error: unknown) {
+    const message = error instanceof Error ? error.message : "Unable to save the change.";
+    try {
+      await reloadDemos();
+    } catch {
+      // Keep the original write error as the message shown to the user.
+    }
+    window.alert(message);
+  }
+
+  async function persistPdi(demoId: string, status: PdiStatus) {
+    updateDemoLocal(demoId, (demo) => ({ ...demo, pdi: status }));
+    try {
+      await updatePdiStatus(demoId, status);
+    } catch (error) {
+      await recoverFromWriteError(error);
+    }
+  }
+
+  async function persistWorkItem(demoId: string, catalogId: string, complete: boolean) {
+    updateDemoLocal(demoId, (demo) => ({
+      ...demo,
+      workItems: demo.workItems.map((item) =>
+        item.catalogId === catalogId ? { ...item, complete } : item
+      ),
+    }));
+
+    try {
+      await updateWorkItemStatus(demoId, catalogId, complete ? "complete" : "not-started");
+    } catch (error) {
+      await recoverFromWriteError(error);
+    }
+  }
+
+  async function persistSublet(demoId: string, subletId: string, status: SubletStatus) {
+    updateDemoLocal(demoId, (demo) => ({
+      ...demo,
+      sublet: demo.sublet ? { ...demo.sublet, status } : undefined,
+    }));
+
+    try {
+      await updateSubletStatus(demoId, subletId, status);
+    } catch (error) {
+      await recoverFromWriteError(error);
+    }
+  }
+
+  async function persistNote(demoId: string, kind: NoteKind, body: string) {
+    try {
+      const result = await addDemoNote(demoId, kind, body);
+      updateDemoLocal(demoId, (demo) => ({
+        ...demo,
+        blocker: kind === "blocker" ? body : demo.blocker,
+        notes: [...demo.notes, {
+          id: result.note.id,
+          kind: result.note.type,
+          body: result.note.body,
+        }],
+      }));
+    } catch (error) {
+      await recoverFromWriteError(error);
+      throw error;
+    }
+  }
+
+  async function persistResolveNote(demoId: string, noteId: string) {
+    const target = demos.find((demo) => demo.id === demoId)?.notes.find((note) => note.id === noteId);
+    updateDemoLocal(demoId, (demo) => {
+      const remaining = demo.notes.filter((note) => note.id !== noteId);
+      const activeBlocker = [...remaining].reverse().find((note) => note.kind === "blocker");
+      return {
+        ...demo,
+        notes: remaining,
+        blocker: activeBlocker?.body,
+      };
+    });
+
+    try {
+      await resolveDemoNote(demoId, noteId);
+    } catch (error) {
+      await recoverFromWriteError(error);
+      if (target) throw error;
+    }
   }
 
   return (
@@ -1000,7 +1102,7 @@ export function StaffPage({
         <StaffNav section={section} permissions={permissions} />
         <div className="staff-app__identity">
           <span className={source === "live" ? "staff-data-source staff-data-source--live" : "staff-data-source"}>
-            {source === "live" ? "● LIVE DATA" : "● FALLBACK DATA"}
+            {source === "live" ? "● LIVE DATA" : "● DATA ERROR"}
           </span>
           <span className="staff-user-name">{identity.displayName}</span>
           <strong>{access?.role ?? identity.globalRole}</strong>
@@ -1010,19 +1112,33 @@ export function StaffPage({
 
       <div className="staff-app__content">
         {loading ? (
-          <div className="staff-loading">Loading Calgary East Demo data…</div>
+          <div className="staff-loading">Loading {dealershipName} Demo data…</div>
+        ) : loadError && demos.length === 0 ? (
+          <div className="staff-empty">
+            <strong>Live Demo data is unavailable.</strong>
+            <div>{loadError}</div>
+            <button type="button" className="staff-primary-button" onClick={() => {
+              setLoading(true);
+              void reloadDemos().finally(() => setLoading(false));
+            }}>Retry</button>
+          </div>
         ) : section === "shop" ? (
           <ShopPage
             demos={demos}
             dealershipName={dealershipName}
-            updateDemo={updateDemo}
+            onPdiChange={persistPdi}
+            onWorkItemChange={persistWorkItem}
+            onSubletChange={persistSublet}
+            onAddNote={persistNote}
+            onResolveNote={persistResolveNote}
           />
         ) : (
           <DemoManagementPage
             demos={demos}
             dealershipName={dealershipName}
-            setDemos={setDemos}
+            dealershipCode={access?.code ?? dealershipCode}
             workCatalog={workCatalog}
+            reloadDemos={reloadDemos}
           />
         )}
       </div>
