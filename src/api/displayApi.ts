@@ -144,6 +144,11 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
       ...notice,
       startDate: parseLocalDate(notice.startDate),
       endDate: parseLocalDate(notice.endDate),
+      imageUrl: notice.imageUrl
+        ? notice.imageUrl.startsWith("http")
+          ? notice.imageUrl
+          : `${apiBaseUrl()}${notice.imageUrl}`
+        : undefined,
     })),
   };
 }
