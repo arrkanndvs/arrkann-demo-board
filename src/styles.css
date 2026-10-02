@@ -3719,3 +3719,60 @@ button, input, select { font: inherit; }
   color: #174f74;
   cursor: pointer;
 }
+
+
+/* Demo Board row emphasis: customer + Stage are the primary at-a-glance fields. */
+.board-shell--landscape .demo-row .customer-cell strong {
+  font-size: clamp(22px, 1.55vw, 30px);
+  line-height: .95;
+}
+
+.board-shell--landscape .demo-row > .stage-chip {
+  width: 100%;
+  height: calc(100% - 8px);
+  min-height: 34px;
+  align-self: center;
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 10px;
+  font-size: clamp(10px, .72vw, 14px);
+  line-height: 1;
+  text-align: center;
+}
+
+/* Keep the same visual priority in portrait without compromising the full grid. */
+.board-shell--portrait .demo-row .customer-cell strong {
+  font-size: clamp(16px, 1.35vw, 23px);
+  line-height: .96;
+}
+
+.board-shell--portrait .demo-row > .stage-chip {
+  width: 100%;
+  height: calc(100% - 8px);
+  min-height: 30px;
+  align-self: center;
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 6px;
+  font-size: clamp(8px, .70vw, 12px);
+  line-height: 1;
+  text-align: center;
+}
+
+@media (max-width: 850px) {
+  .board-shell--portrait .demo-row .customer-cell strong {
+    font-size: 15px;
+  }
+
+  .board-shell--portrait .demo-row > .stage-chip {
+    min-height: 28px;
+    padding: 0 4px;
+    font-size: 8px;
+  }
+}
