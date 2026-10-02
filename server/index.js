@@ -846,9 +846,17 @@ function validateDemoPayload(body) {
   };
 }
 
+function normalizeScheduledDate(value) {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw httpError(400, "Scheduled Sublet date must be YYYY-MM-DD", "INVALID_SUBLET_DATE");
+  }
+  return value;
+}
+
 async function saveSubletFromAdmin(client, demoId, actorUserId, sublet) {
   const currentResult = await client.query(
-    `SELECT id, sublet_type, status
+    `SELECT id, sublet_type, status, scheduled_at
      FROM demo_sublets
      WHERE demo_id = $1
        AND archived_at IS NULL
@@ -871,6 +879,7 @@ async function saveSubletFromAdmin(client, demoId, actorUserId, sublet) {
 
   const type = String(sublet.type).trim();
   const status = ["required", "scheduled", "complete"].includes(sublet.status) ? sublet.status : "required";
+  const scheduledDate = normalizeScheduledDate(sublet.scheduledDate);
   const current = currentResult.rows[0];
 
   if (current) {
@@ -878,9 +887,14 @@ async function saveSubletFromAdmin(client, demoId, actorUserId, sublet) {
       `UPDATE demo_sublets
        SET sublet_type = $2,
            status = $3,
-           updated_by = $4
+           scheduled_at = CASE
+             WHEN $3 = 'required' THEN NULL
+             WHEN $4::text IS NOT NULL THEN (($4::date + time '12:00') AT TIME ZONE 'UTC')
+             ELSE scheduled_at
+           END,
+           updated_by = $5
        WHERE id = $1`,
-      [current.id, type, status, actorUserId],
+      [current.id, type, status, scheduledDate, actorUserId],
     );
     for (const extra of currentResult.rows.slice(1)) {
       await client.query(
@@ -891,9 +905,19 @@ async function saveSubletFromAdmin(client, demoId, actorUserId, sublet) {
   } else {
     await client.query(
       `INSERT INTO demo_sublets
-         (demo_id, sublet_type, status, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $4)`,
-      [demoId, type, status, actorUserId],
+         (demo_id, sublet_type, status, scheduled_at, created_by, updated_by)
+       VALUES (
+         $1,
+         $2,
+         $3,
+         CASE
+           WHEN $3 = 'required' OR $4::text IS NULL THEN NULL
+           ELSE (($4::date + time '12:00') AT TIME ZONE 'UTC')
+         END,
+         $5,
+         $5
+       )`,
+      [demoId, type, status, scheduledDate, actorUserId],
     );
   }
 }
@@ -1242,6 +1266,7 @@ const server = http.createServer(async (req, res) => {
       if (!["required", "scheduled", "complete"].includes(status)) {
         throw httpError(400, "Invalid Sublet status", "INVALID_SUBLET_STATUS");
       }
+      const scheduledDate = normalizeScheduledDate(body.scheduledDate);
 
       client = await staffPool.connect();
       await client.query("BEGIN");
@@ -1251,12 +1276,17 @@ const server = http.createServer(async (req, res) => {
       const result = await client.query(
         `UPDATE demo_sublets
          SET status = $3,
-             updated_by = $4
+             scheduled_at = CASE
+               WHEN $3 = 'required' THEN NULL
+               WHEN $4::text IS NOT NULL THEN (($4::date + time '12:00') AT TIME ZONE 'UTC')
+               ELSE scheduled_at
+             END,
+             updated_by = $5
          WHERE id = $2
            AND demo_id = $1
            AND archived_at IS NULL
-         RETURNING sublet_type, status`,
-        [demo.id, subletStatusMatch[2], status, identity.id],
+         RETURNING sublet_type, status, scheduled_at`,
+        [demo.id, subletStatusMatch[2], status, scheduledDate, identity.id],
       );
       if (result.rowCount === 0) throw httpError(404, "Sublet not found", "SUBLET_NOT_FOUND");
       await writeActivity(client, demo.id, identity.id, "sublet-status-changed", result.rows[0].sublet_type, null, status);
