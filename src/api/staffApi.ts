@@ -166,6 +166,10 @@ export interface StaffNotice {
   displaySeconds: number;
   priority: number;
   isActive: boolean;
+  imageLayout: "text" | "image-text" | "image-only";
+  imageFit: "contain" | "cover";
+  imageUrl?: string;
+  hasImage: boolean;
   canEdit: boolean;
   createdAt: string;
   updatedAt: string;
@@ -193,6 +197,8 @@ export interface SaveNoticePayload {
   bodyText: string;
   displaySeconds: number;
   isActive: boolean;
+  imageLayout: "text" | "image-text" | "image-only";
+  imageFit: "contain" | "cover";
 }
 
 export async function loadStaffNotices(dealershipCode: string) {
@@ -224,6 +230,42 @@ export async function archiveNotice(noticeId: string) {
     `/api/staff/notices/${encodeURIComponent(noticeId)}/archive`,
     {
       method: "PATCH",
+      body: JSON.stringify({}),
+    },
+  );
+}
+
+
+export async function uploadNoticeImage(noticeId: string, file: File) {
+  const token = await getAuthJwtToken();
+  if (!token) throw new Error("Your Demo Board sign-in has expired. Please sign in again.");
+
+  const response = await fetch(
+    `${apiBaseUrl()}/api/staff/notices/${encodeURIComponent(noticeId)}/image`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": file.type,
+        "X-File-Name": encodeURIComponent(file.name),
+      },
+      body: file,
+      cache: "no-store",
+    },
+  );
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload?.error || `Unable to upload image (${response.status})`);
+  }
+  return payload as { ok: true; imageUrl: string };
+}
+
+export async function removeNoticeImage(noticeId: string) {
+  return staffRequest<{ ok: true }>(
+    `/api/staff/notices/${encodeURIComponent(noticeId)}/image`,
+    {
+      method: "DELETE",
       body: JSON.stringify({}),
     },
   );
