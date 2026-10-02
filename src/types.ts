@@ -1,5 +1,6 @@
 export type WorkStatus = "not-started" | "in-progress" | "complete" | "na";
 export type PdiStatus = "not-started" | "in-progress" | "complete";
+export type DetailStatus = "not-started" | "in-progress" | "complete";
 export type OverallStatus = "scheduled" | "in-progress" | "ready" | "at-risk";
 export type DemoStage = "unscheduled" | "queued" | "in-pdi" | "ready-detail" | "in-detail" | "work-remains" | "complete";
 export type SubletStatus = "required" | "scheduled" | "complete";
@@ -44,6 +45,8 @@ export interface DemoRecord {
   detail: WorkStatus;
   protection: WorkStatus;
   pdiStatus?: PdiStatus;
+  detailStatus?: DetailStatus;
+  detailClaimedAt?: Date;
   workItems?: DemoWorkItem[];
   notes?: DemoNote[];
   sublet?: SubletWork;
