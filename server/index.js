@@ -386,9 +386,8 @@ async function loadBootstrap(dealershipCode) {
        FROM kpi_periods
        WHERE dealership_id = $1
          AND archived_at IS NULL
-         AND status IN ('published', 'draft')
+         AND status = 'published'
        ORDER BY
-         CASE status WHEN 'published' THEN 0 ELSE 1 END,
          period_end DESC,
          period_start DESC,
          updated_at DESC
