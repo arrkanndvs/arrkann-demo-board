@@ -170,7 +170,7 @@ function ConfiguredAuthGate() {
     let mounted = true;
 
     (authClient as any).getSession()
-      .then((result) => {
+      .then((result: { data?: unknown }) => {
         if (!mounted) return;
         setSessionState(result.data ? "signed-in" : "signed-out");
       })
