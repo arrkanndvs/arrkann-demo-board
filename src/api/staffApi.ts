@@ -44,6 +44,19 @@ export async function updatePdiStatus(demoId: string, status: StaffPdiStatus) {
   );
 }
 
+export async function updateDetailStatus(
+  demoId: string,
+  status: "not-started" | "in-progress",
+) {
+  return staffRequest<{ ok: true; status: "not-started" | "in-progress" }>(
+    `/api/staff/demos/${encodeURIComponent(demoId)}/detail`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    },
+  );
+}
+
 export async function updateWorkItemStatus(
   demoId: string,
   catalogId: string,
