@@ -164,9 +164,26 @@ function AuthorizedStaffApp() {
 }
 
 function ConfiguredAuthGate() {
-  const session = authClient!.useSession();
+  const [sessionState, setSessionState] = useState<"loading" | "signed-out" | "signed-in">("loading");
 
-  if (session.isPending) {
+  useEffect(() => {
+    let mounted = true;
+
+    authClient!.getSession()
+      .then((result) => {
+        if (!mounted) return;
+        setSessionState(result.data ? "signed-in" : "signed-out");
+      })
+      .catch(() => {
+        if (mounted) setSessionState("signed-out");
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  if (sessionState === "loading") {
     return (
       <main className="auth-page">
         <section className="auth-card auth-card--status">
@@ -176,7 +193,7 @@ function ConfiguredAuthGate() {
     );
   }
 
-  if (!session.data) return <SignInPage />;
+  if (sessionState === "signed-out") return <SignInPage />;
   return <AuthorizedStaffApp />;
 }
 
