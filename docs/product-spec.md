@@ -302,3 +302,45 @@ The Admin/Manager view supports browser-only preview actions for:
 - Sublet type/status
 
 The editor intentionally does not persist yet. Authentication, role enforcement, auditable writes, PDI-status migration, and note/blocker persistence will be implemented after the UX is approved.
+
+
+## Detail and Protection work checklist
+
+Service is not tracked as a separate Demo status. **PDI is the Service status** for the job.
+
+Technician-facing work is split into:
+- PDI / Service status: Not Started, In Progress, Complete
+- Detail checklist
+- Protection checklist
+- Sublet status when applicable
+- Job Notes / Blockers
+
+Detail always includes:
+- Interior Clean
+- Exterior Clean
+
+Protection products are assigned per Demo by an Admin/Manager and may include:
+- Paint Protection
+- Mouse Protection
+- Fabric Protection
+- Ceramic Protection
+- Rock Guard
+- Paint Protection Film
+
+The Protection list must be data-driven and administrable later so new products can be added without changing application code.
+
+Technicians may complete assigned work items and add Job Notes or Blockers, but they may not edit:
+- customer information
+- unit information
+- Demo date/time
+- Demo Tech / PDI Tech assignment
+- assigned Protection package
+
+Those fields are Admin/Manager controlled.
+
+Stage remains derived. A Demo becomes COMPLETE only when:
+- PDI is Complete
+- Interior Clean is Complete
+- Exterior Clean is Complete
+- every assigned Protection item is Complete
+- every required Sublet is Complete
