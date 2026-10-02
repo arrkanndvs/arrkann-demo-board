@@ -344,3 +344,21 @@ Stage remains derived. A Demo becomes COMPLETE only when:
 - Exterior Clean is Complete
 - every assigned Protection item is Complete
 - every required Sublet is Complete
+
+
+## Phase 2 read integration status
+
+The display/read path now consumes workflow v2 data from Neon development.
+
+Implemented:
+- Display API reads `demo_records.pdi_status`.
+- Display API reads per-Demo `demo_work_items` and rolls them up for the TV grid.
+- Display API reads active `demo_notes`; the newest active Blocker drives the At Risk treatment.
+- Display API returns the active Detail/Protection catalog.
+- Stage is derived from PDI + Detail + Protection + Sublet completion rather than the legacy persisted stage value.
+- The TV Service column is now labeled **PDI** and reflects PDI / Service status.
+- The staff Shop preview reads real PDI status, real assigned work items, and real Notes/Blockers.
+- Demo Management reads the database work catalog rather than relying on the hard-coded preview list.
+- `WORK REMAINS` is used when PDI and assigned Detail/Protection are complete but a required Sublet is still outstanding.
+
+Legacy fields remain in the database only for compatibility while write APIs are not yet enabled.
