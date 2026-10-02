@@ -397,7 +397,10 @@ async function loadBootstrap(dealershipCode) {
     );
 
     const noticeResult = await client.query(
-      `SELECT n.*
+      `SELECT n.*,
+              EXISTS (
+                SELECT 1 FROM notice_images ni WHERE ni.notice_id = n.id
+              ) AS has_image
        FROM notices n
        WHERE n.is_active = true
          AND n.archived_at IS NULL
@@ -491,6 +494,9 @@ async function loadBootstrap(dealershipCode) {
       }),
       displaySeconds: row.display_seconds || undefined,
       audienceScope: row.audience_scope,
+      imageLayout: row.image_layout || "text",
+      imageFit: row.image_fit || "contain",
+      imageUrl: row.has_image ? `/api/display/notices/${row.id}/image` : undefined,
     }));
 
     const kpiRow = kpiResult.rows[0];
@@ -582,6 +588,21 @@ async function readJsonBody(req, maxBytes = 131072) {
   } catch {
     throw httpError(400, "Invalid JSON body", "INVALID_JSON");
   }
+}
+
+async function readRawBody(req, maxBytes = 5 * 1024 * 1024) {
+  let size = 0;
+  const chunks = [];
+
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw httpError(413, "Image must be 5 MB or smaller", "IMAGE_TOO_LARGE");
+    chunks.push(chunk);
+  }
+
+  const body = Buffer.concat(chunks);
+  if (body.length === 0) throw httpError(400, "Image file is empty", "IMAGE_REQUIRED");
+  return body;
 }
 
 async function requireStaffIdentity(req) {
@@ -1001,8 +1022,18 @@ function validateNoticePayload(body) {
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 160) : "";
   if (!title) throw httpError(400, "Notice headline is required", "NOTICE_TITLE_REQUIRED");
 
+  const imageLayout = ["text", "image-text", "image-only"].includes(body.imageLayout)
+    ? body.imageLayout
+    : "text";
+  const imageFit = ["contain", "cover"].includes(body.imageFit)
+    ? body.imageFit
+    : "contain";
+
   const bodyText = typeof body.bodyText === "string" ? body.bodyText.trim() : "";
-  const richTextHtml = noticeHtmlFromText(bodyText);
+  if (!bodyText && imageLayout !== "image-only") {
+    throw httpError(400, "Notice message is required", "NOTICE_MESSAGE_REQUIRED");
+  }
+  const richTextHtml = bodyText ? noticeHtmlFromText(bodyText) : "";
 
   const displaySeconds = Number(body.displaySeconds ?? 12);
   if (!Number.isInteger(displaySeconds) || displaySeconds < 5 || displaySeconds > 120) {
@@ -1028,6 +1059,8 @@ function validateNoticePayload(body) {
     richTextHtml,
     displaySeconds,
     isActive: body.isActive !== false,
+    imageLayout,
+    imageFit,
   };
 }
 
@@ -1609,6 +1642,11 @@ const server = http.createServer(async (req, res) => {
            n.priority,
            n.display_seconds,
            n.is_active,
+           n.image_layout,
+           n.image_fit,
+           EXISTS (
+             SELECT 1 FROM notice_images ni WHERE ni.notice_id = n.id
+           ) AS has_image,
            n.created_at,
            n.updated_at,
            COALESCE(
@@ -1654,6 +1692,10 @@ const server = http.createServer(async (req, res) => {
           displaySeconds: Number(row.display_seconds || 12),
           priority: Number(row.priority || 100),
           isActive: Boolean(row.is_active),
+          imageLayout: row.image_layout || "text",
+          imageFit: row.image_fit || "contain",
+          hasImage: Boolean(row.has_image),
+          imageUrl: row.has_image ? `/api/display/notices/${row.id}/image` : undefined,
           canEdit: canManageCorporateNotices(identity)
             || (row.audience_scope === "dealership" && row.dealership_id === access.id),
           createdAt: row.created_at,
@@ -1696,10 +1738,12 @@ const server = http.createServer(async (req, res) => {
            priority,
            display_seconds,
            is_active,
+           image_layout,
+           image_fit,
            created_by,
            updated_by
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,100,$8,$9,$10,$10)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,100,$8,$9,$10,$11,$12,$12)
          RETURNING id`,
         [
           values.audienceScope,
@@ -1711,6 +1755,8 @@ const server = http.createServer(async (req, res) => {
           values.richTextHtml,
           values.displaySeconds,
           values.isActive,
+          values.imageLayout,
+          values.imageFit,
           identity.id,
         ],
       );
@@ -1722,6 +1768,115 @@ const server = http.createServer(async (req, res) => {
 
       await client.query("COMMIT");
       sendJson(res, 201, { ok: true, id: noticeId });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const noticeImageMatch = /^\/api\/staff\/notices\/([^/]+)\/image$/.exec(url.pathname);
+  if (req.method === "PUT" && noticeImageMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+        throw httpError(400, "Use a JPG, PNG, or WebP image", "INVALID_IMAGE_TYPE");
+      }
+      const imageBytes = await readRawBody(req);
+      let fileName = "";
+      try {
+        fileName = decodeURIComponent(String(req.headers["x-file-name"] || "")).slice(0, 255);
+      } catch {
+        fileName = "";
+      }
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const current = await client.query(
+        `SELECT id, audience_scope, dealership_id
+         FROM notices
+         WHERE id = $1
+           AND archived_at IS NULL
+         FOR UPDATE`,
+        [noticeImageMatch[1]],
+      );
+      if (current.rowCount === 0) throw httpError(404, "Notice not found", "NOTICE_NOT_FOUND");
+      requireExistingNoticePermission(identity, current.rows[0]);
+
+      await client.query(
+        `INSERT INTO notice_images
+           (notice_id, mime_type, file_name, image_bytes, size_bytes, created_by, updated_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$6)
+         ON CONFLICT (notice_id) DO UPDATE
+         SET mime_type = EXCLUDED.mime_type,
+             file_name = EXCLUDED.file_name,
+             image_bytes = EXCLUDED.image_bytes,
+             size_bytes = EXCLUDED.size_bytes,
+             updated_at = now(),
+             updated_by = EXCLUDED.updated_by`,
+        [current.rows[0].id, contentType, fileName || null, imageBytes, imageBytes.length, identity.id],
+      );
+
+      await client.query(
+        `UPDATE notices
+         SET image_layout = CASE WHEN image_layout = 'text' THEN 'image-text' ELSE image_layout END,
+             updated_at = now(),
+             updated_by = $2
+         WHERE id = $1`,
+        [current.rows[0].id, identity.id],
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 200, {
+        ok: true,
+        imageUrl: `/api/display/notices/${current.rows[0].id}/image`,
+      });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  if (req.method === "DELETE" && noticeImageMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+      const current = await client.query(
+        `SELECT id, audience_scope, dealership_id
+         FROM notices
+         WHERE id = $1
+           AND archived_at IS NULL
+         FOR UPDATE`,
+        [noticeImageMatch[1]],
+      );
+      if (current.rowCount === 0) throw httpError(404, "Notice not found", "NOTICE_NOT_FOUND");
+      requireExistingNoticePermission(identity, current.rows[0]);
+
+      await client.query("DELETE FROM notice_images WHERE notice_id = $1", [current.rows[0].id]);
+      await client.query(
+        `UPDATE notices
+         SET image_layout = 'text',
+             updated_at = now(),
+             updated_by = $2
+         WHERE id = $1`,
+        [current.rows[0].id, identity.id],
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 200, { ok: true });
     } catch (error) {
       if (client) {
         try { await client.query("ROLLBACK"); } catch {}
@@ -1809,7 +1964,9 @@ const server = http.createServer(async (req, res) => {
              rich_text_html = $8,
              display_seconds = $9,
              is_active = $10,
-             updated_by = $11
+             image_layout = $11,
+             image_fit = $12,
+             updated_by = $13
          WHERE id = $1`,
         [
           current.rows[0].id,
@@ -1822,6 +1979,8 @@ const server = http.createServer(async (req, res) => {
           values.richTextHtml,
           values.displaySeconds,
           values.isActive,
+          values.imageLayout,
+          values.imageFit,
           identity.id,
         ],
       );
@@ -1842,6 +2001,35 @@ const server = http.createServer(async (req, res) => {
       sendStaffError(res, error);
     } finally {
       if (client) client.release();
+    }
+    return;
+  }
+
+  const displayNoticeImageMatch = /^\/api\/display\/notices\/([^/]+)\/image$/.exec(url.pathname);
+  if (req.method === "GET" && displayNoticeImageMatch) {
+    try {
+      const result = await pool.query(
+        `SELECT ni.mime_type, ni.image_bytes
+         FROM notice_images ni
+         JOIN notices n ON n.id = ni.notice_id
+         WHERE ni.notice_id = $1
+           AND n.archived_at IS NULL`,
+        [displayNoticeImageMatch[1]],
+      );
+      if (result.rowCount === 0) {
+        sendJson(res, 404, { error: "Notice image not found" });
+        return;
+      }
+
+      res.statusCode = 200;
+      res.setHeader("Content-Type", result.rows[0].mime_type);
+      res.setHeader("Content-Length", result.rows[0].image_bytes.length);
+      res.setHeader("Cache-Control", "public, max-age=30");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.end(result.rows[0].image_bytes);
+    } catch (error) {
+      console.error("Notice image request failed", error);
+      sendJson(res, 500, { error: "Unable to load Notice image" });
     }
     return;
   }
