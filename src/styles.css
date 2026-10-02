@@ -2260,7 +2260,6 @@ button, input, select { font: inherit; }
   font-size: 14px;
 }
 
-.staff-app__view-links a,
 .staff-danger-button {
   background: #a82525;
   color: #fff;
@@ -2298,6 +2297,7 @@ button, input, select { font: inherit; }
 .demo-delete-dialog textarea { min-height: 90px; resize: vertical; }
 .demo-delete-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 .demo-delete-dialog footer button { padding: 10px 16px; border-radius: 6px; font: inherit; cursor: pointer; }
+.staff-app__view-links a,
 .staff-primary-button {
   display: inline-flex;
   align-items: center;
