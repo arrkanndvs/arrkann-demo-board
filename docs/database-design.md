@@ -193,3 +193,33 @@ Suggested fields:
 Admins/Managers assign Protection catalog items to a Demo. Interior and Exterior Clean are automatically assigned to every Demo. Technicians can mark assigned work complete but cannot alter the Demo's customer/unit/schedule/assignment fields.
 
 The existing aggregate Service/Clean/ProPak columns should be treated as legacy migration fields once the checklist model is connected. PDI replaces Service as the operational Service status.
+
+
+## Development migration status
+
+Migration `002_demo_workflow_v2.sql` is applied to the Neon **development** branch only.
+
+Implemented:
+- `demo_records.pdi_status` with Not Started / In Progress / Complete
+- `demo_work_catalog` for data-driven Detail and Protection products
+- `demo_work_items` for per-Demo assignments and completion metadata
+- `demo_notes` for auditable Job Notes and Blockers
+- `demo_activity_log` for immutable Demo change history
+
+The initial global catalog contains:
+- Interior Clean
+- Exterior Clean
+- Paint Protection
+- Mouse Protection
+- Fabric Protection
+- Ceramic Protection
+- Rock Guard
+- Paint Protection Film
+
+Interior Clean and Exterior Clean are marked as system/default-assigned items. Existing active development Demos were backfilled with those two work items. Legacy Clean = Complete was carried forward as both checklist items Complete; other legacy Clean states were conservatively backfilled as Not Started because the aggregate field did not identify which individual task had been completed.
+
+Existing legacy blocker text was copied into `demo_notes` as an active Blocker. Legacy `stage`, `service_status`, `clean_status`, `propak_status`, and `blocker` columns remain temporarily for compatibility and will not be removed until the new read/write API has been validated.
+
+Existing aggregate ProPak values were **not** converted into specific Protection products because the old field does not identify which products were sold. This avoids inventing Protection assignments during migration.
+
+Production Neon remains unchanged.
