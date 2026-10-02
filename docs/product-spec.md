@@ -268,3 +268,37 @@ A Demo becomes **COMPLETE** only when:
 If no Sublet exists, the Sublet requirement is automatically satisfied.
 
 The UI should update the displayed Stage immediately when one of these statuses changes. Staff normally edit the work statuses, not the Stage badge itself.
+
+
+## Staff workflow preview routes
+
+The staff-side UX is being validated before authenticated write APIs are enabled.
+
+Current preview routes:
+- `/app?section=shop` — Technician / Shop Status view
+- `/app?section=demos` — Admin / Manager Demo Management view
+
+Both pages load the current Calgary East display dataset from the secure API when available. Preview interactions update browser state only and are explicitly labeled as not persisted to Neon.
+
+### Shop Status preview
+The Shop view is optimized for fast status updates and shows:
+- Demo date/time
+- customer and unit identification
+- PDI technician
+- derived Stage
+- PDI / Service / Clean / ProPak / Sublet controls
+- Job Notes
+- Blocker / At Risk notes
+
+Status buttons are interactive in preview mode so workflow transitions can be tested before backend writes are implemented.
+
+### Demo Management preview
+The Admin/Manager view supports browser-only preview actions for:
+- Add Demo
+- change date/time
+- customer/unit/stock/VIN
+- Demo Tech and PDI Tech assignment
+- PDI / Service / Clean / ProPak status
+- Sublet type/status
+
+The editor intentionally does not persist yet. Authentication, role enforcement, auditable writes, PDI-status migration, and note/blocker persistence will be implemented after the UX is approved.
