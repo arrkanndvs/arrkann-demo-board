@@ -1124,6 +1124,81 @@ async function replaceNoticeTargets(client, noticeId, targetDealershipIds, actor
   }
 }
 
+function normalizeKpiNumber(value, fieldName, { integer = false, nullable = false } = {}) {
+  if (value == null || value === "") {
+    if (nullable) return null;
+    throw httpError(400, `${fieldName} is required`, "INVALID_KPI_VALUE");
+  }
+
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0 || (integer && !Number.isInteger(number))) {
+    throw httpError(
+      400,
+      `${fieldName} must be a non-negative ${integer ? "whole number" : "number"}`,
+      "INVALID_KPI_VALUE",
+    );
+  }
+
+  return number;
+}
+
+function validateKpiPayload(body) {
+  const dealershipCode = typeof body.dealershipCode === "string"
+    ? body.dealershipCode.trim().toUpperCase()
+    : DEFAULT_DEALERSHIP_CODE;
+  const periodStart = normalizeNoticeDate(body.periodStart, "Period start");
+  const periodEnd = normalizeNoticeDate(body.periodEnd, "Period end");
+  if (periodEnd < periodStart) {
+    throw httpError(400, "Period end cannot be before period start", "INVALID_KPI_PERIOD");
+  }
+
+  const totalWorkdays = normalizeKpiNumber(body.totalWorkdays, "Total workdays", { integer: true, nullable: true });
+  const workdaysRemaining = normalizeKpiNumber(body.workdaysRemaining, "Workdays remaining", { integer: true, nullable: true });
+  if (totalWorkdays != null && workdaysRemaining != null && workdaysRemaining > totalWorkdays) {
+    throw httpError(400, "Workdays remaining cannot exceed total workdays", "INVALID_KPI_WORKDAYS");
+  }
+
+  const status = body.status === "published" ? "published" : "draft";
+
+  return {
+    dealershipCode,
+    periodStart,
+    periodEnd,
+    serviceGpActual: normalizeKpiNumber(body.serviceGpActual, "Service GP actual"),
+    serviceGpBudget: normalizeKpiNumber(body.serviceGpBudget, "Service GP budget"),
+    partsGpActual: normalizeKpiNumber(body.partsGpActual, "Parts GP actual"),
+    partsGpBudget: normalizeKpiNumber(body.partsGpBudget, "Parts GP budget"),
+    totalWorkdays,
+    workdaysRemaining,
+    scheduledTechs: normalizeKpiNumber(body.scheduledTechs, "Scheduled techs", { nullable: true }),
+    averageBillingRate: normalizeKpiNumber(body.averageBillingRate, "Average billing rate", { nullable: true }),
+    shopEfficiencyPercent: normalizeKpiNumber(body.shopEfficiencyPercent, "Shop efficiency", { nullable: true }),
+    status,
+    notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 4000) : "",
+  };
+}
+
+function kpiRowToJson(row) {
+  return {
+    id: row.id,
+    periodStart: dateOnlyString(row.period_start),
+    periodEnd: dateOnlyString(row.period_end),
+    serviceGpActual: Number(row.service_gp_actual || 0),
+    serviceGpBudget: Number(row.service_gp_budget || 0),
+    partsGpActual: Number(row.parts_gp_actual || 0),
+    partsGpBudget: Number(row.parts_gp_budget || 0),
+    totalWorkdays: row.total_workdays == null ? null : Number(row.total_workdays),
+    workdaysRemaining: row.workdays_remaining == null ? null : Number(row.workdays_remaining),
+    scheduledTechs: row.scheduled_techs == null ? null : Number(row.scheduled_techs),
+    averageBillingRate: row.average_billing_rate == null ? null : Number(row.average_billing_rate),
+    shopEfficiencyPercent: row.shop_efficiency_percent == null ? null : Number(row.shop_efficiency_percent),
+    status: row.status,
+    notes: row.notes || "",
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 function sendStaffError(res, error) {
   const status = Number(error?.status) || (
     error?.code === "AUTH_REQUIRED" || error?.code === "INVALID_TOKEN" ? 401
@@ -2030,6 +2105,229 @@ const server = http.createServer(async (req, res) => {
     } catch (error) {
       console.error("Notice image request failed", error);
       sendJson(res, 500, { error: "Unable to load Notice image" });
+    }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/staff/kpis") {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const dealershipCode = (url.searchParams.get("dealership") || DEFAULT_DEALERSHIP_CODE).toUpperCase();
+      const access = identity.dealerships.find((item) => item.code === dealershipCode);
+      if (!access || !access.permissions?.manageKpis) {
+        throw httpError(403, "You cannot manage KPIs for this dealership", "FORBIDDEN");
+      }
+
+      client = await staffPool.connect();
+      const [periodResult, settingsResult] = await Promise.all([
+        client.query(
+          `SELECT *
+           FROM kpi_periods
+           WHERE dealership_id = $1
+             AND archived_at IS NULL
+             AND status IN ('draft', 'published')
+           ORDER BY period_start DESC, period_end DESC, updated_at DESC
+           LIMIT 24`,
+          [access.id],
+        ),
+        client.query(
+          `SELECT kpis_enabled
+           FROM dealership_settings
+           WHERE dealership_id = $1`,
+          [access.id],
+        ),
+      ]);
+
+      sendJson(res, 200, {
+        periods: periodResult.rows.map(kpiRowToJson),
+        kpisEnabled: settingsResult.rows[0]?.kpis_enabled !== false,
+      });
+    } catch (error) {
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/staff/kpis") {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const values = validateKpiPayload(body);
+      const access = identity.dealerships.find((item) => item.code === values.dealershipCode);
+      if (!access || !access.permissions?.manageKpis) {
+        throw httpError(403, "You cannot manage KPIs for this dealership", "FORBIDDEN");
+      }
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+
+      const duplicate = await client.query(
+        `SELECT id
+         FROM kpi_periods
+         WHERE dealership_id = $1
+           AND period_start = $2
+           AND period_end = $3
+           AND archived_at IS NULL
+         LIMIT 1`,
+        [access.id, values.periodStart, values.periodEnd],
+      );
+      if (duplicate.rowCount > 0) {
+        throw httpError(409, "A KPI period already exists for those dates", "KPI_PERIOD_EXISTS");
+      }
+
+      const created = await client.query(
+        `INSERT INTO kpi_periods (
+           dealership_id,
+           period_start,
+           period_end,
+           service_gp_actual,
+           service_gp_budget,
+           parts_gp_actual,
+           parts_gp_budget,
+           total_workdays,
+           workdays_remaining,
+           scheduled_techs,
+           average_billing_rate,
+           shop_efficiency_percent,
+           status,
+           notes,
+           created_by,
+           updated_by
+         )
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15)
+         RETURNING id, status`,
+        [
+          access.id,
+          values.periodStart,
+          values.periodEnd,
+          values.serviceGpActual,
+          values.serviceGpBudget,
+          values.partsGpActual,
+          values.partsGpBudget,
+          values.totalWorkdays,
+          values.workdaysRemaining,
+          values.scheduledTechs,
+          values.averageBillingRate,
+          values.shopEfficiencyPercent,
+          values.status,
+          values.notes || null,
+          identity.id,
+        ],
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 201, {
+        ok: true,
+        id: created.rows[0].id,
+        status: created.rows[0].status,
+      });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
+    }
+    return;
+  }
+
+  const kpiUpdateMatch = /^\/api\/staff\/kpis\/([^/]+)$/.exec(url.pathname);
+  if (req.method === "PATCH" && kpiUpdateMatch) {
+    let client;
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const values = validateKpiPayload(body);
+
+      client = await staffPool.connect();
+      await client.query("BEGIN");
+
+      const current = await client.query(
+        `SELECT id, dealership_id
+         FROM kpi_periods
+         WHERE id = $1
+           AND archived_at IS NULL
+         FOR UPDATE`,
+        [kpiUpdateMatch[1]],
+      );
+      if (current.rowCount === 0) throw httpError(404, "KPI period not found", "KPI_NOT_FOUND");
+
+      const access = requireDealershipPermission(identity, current.rows[0].dealership_id, "manageKpis");
+      if (access.code !== values.dealershipCode) {
+        throw httpError(403, "You cannot move KPI data between dealerships", "FORBIDDEN");
+      }
+
+      const duplicate = await client.query(
+        `SELECT id
+         FROM kpi_periods
+         WHERE dealership_id = $1
+           AND period_start = $2
+           AND period_end = $3
+           AND archived_at IS NULL
+           AND id <> $4
+         LIMIT 1`,
+        [current.rows[0].dealership_id, values.periodStart, values.periodEnd, current.rows[0].id],
+      );
+      if (duplicate.rowCount > 0) {
+        throw httpError(409, "A KPI period already exists for those dates", "KPI_PERIOD_EXISTS");
+      }
+
+      const updated = await client.query(
+        `UPDATE kpi_periods
+         SET period_start = $2,
+             period_end = $3,
+             service_gp_actual = $4,
+             service_gp_budget = $5,
+             parts_gp_actual = $6,
+             parts_gp_budget = $7,
+             total_workdays = $8,
+             workdays_remaining = $9,
+             scheduled_techs = $10,
+             average_billing_rate = $11,
+             shop_efficiency_percent = $12,
+             status = $13,
+             notes = $14,
+             updated_at = now(),
+             updated_by = $15
+         WHERE id = $1
+         RETURNING id, status`,
+        [
+          current.rows[0].id,
+          values.periodStart,
+          values.periodEnd,
+          values.serviceGpActual,
+          values.serviceGpBudget,
+          values.partsGpActual,
+          values.partsGpBudget,
+          values.totalWorkdays,
+          values.workdaysRemaining,
+          values.scheduledTechs,
+          values.averageBillingRate,
+          values.shopEfficiencyPercent,
+          values.status,
+          values.notes || null,
+          identity.id,
+        ],
+      );
+
+      await client.query("COMMIT");
+      sendJson(res, 200, {
+        ok: true,
+        id: updated.rows[0].id,
+        status: updated.rows[0].status,
+      });
+    } catch (error) {
+      if (client) {
+        try { await client.query("ROLLBACK"); } catch {}
+      }
+      sendStaffError(res, error);
+    } finally {
+      if (client) client.release();
     }
     return;
   }
