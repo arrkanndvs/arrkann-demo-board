@@ -1617,9 +1617,20 @@ button, input, select { font: inherit; }
 
 .notice-page__content {
   width: min(1280px, 90%);
-  margin: auto;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
   padding: clamp(28px, 5vh, 64px) clamp(24px, 5vw, 72px);
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
   text-align: center;
+}
+
+.notice-page__copy {
+  min-width: 0;
+  min-height: 0;
 }
 
 .notice-page__eyebrow {
@@ -1638,7 +1649,7 @@ button, input, select { font: inherit; }
 .notice-page h2 {
   margin: 0;
   color: var(--night-sky);
-  font-size: clamp(48px, 6vw, 96px);
+  font-size: var(--notice-title-font-size, clamp(48px, 6vw, 96px));
   font-weight: 900;
   line-height: .98;
   letter-spacing: -.025em;
@@ -1648,7 +1659,7 @@ button, input, select { font: inherit; }
   max-width: 1100px;
   margin: clamp(24px, 4vh, 46px) auto 0;
   color: #29454a;
-  font-size: clamp(24px, 2.4vw, 42px);
+  font-size: var(--notice-body-font-size, clamp(24px, 2.4vw, 42px));
   font-weight: 600;
   line-height: 1.28;
 }
@@ -1704,11 +1715,11 @@ button, input, select { font: inherit; }
 }
 
 .board-shell--portrait .notice-page h2 {
-  font-size: clamp(52px, 7vw, 108px);
+  font-size: var(--notice-title-font-size, clamp(52px, 7vw, 108px));
 }
 
 .board-shell--portrait .notice-page__rich-text {
-  font-size: clamp(26px, 3vw, 46px);
+  font-size: var(--notice-body-font-size, clamp(26px, 3vw, 46px));
 }
 
 @media (max-width: 850px) {
@@ -1722,11 +1733,11 @@ button, input, select { font: inherit; }
   }
 
   .notice-page h2 {
-    font-size: clamp(42px, 10vw, 66px);
+    font-size: var(--notice-title-font-size, clamp(42px, 10vw, 66px));
   }
 
   .notice-page__rich-text {
-    font-size: clamp(21px, 5vw, 30px);
+    font-size: var(--notice-body-font-size, clamp(21px, 5vw, 30px));
   }
 }
 
