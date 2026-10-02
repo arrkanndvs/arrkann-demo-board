@@ -51,6 +51,7 @@ function stageText(stage: DemoStage, pdiTech: string) {
   if (stage === "in-pdi") return pdiTech && pdiTech !== "—" ? `PDI: ${pdiTech.toUpperCase()}` : "IN PDI";
   if (stage === "ready-detail") return "READY FOR DETAIL";
   if (stage === "in-detail") return "IN DETAIL";
+  if (stage === "work-remains") return "WORK REMAINS";
   return "COMPLETE";
 }
 
@@ -469,7 +470,7 @@ export function BoardPage() {
         <section className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer</span><span>Unit / Stock / VIN</span><span>Demo Tech</span>
-            <span>PDI Tech</span><span>Svc</span><span>Clean</span><span>ProPak</span><span>Sublet</span><span>Stage</span>
+            <span>PDI Tech</span><span>PDI</span><span>Clean</span><span>ProPak</span><span>Sublet</span><span>Stage</span>
           </div>
 
           <div className="weekly-rows">
