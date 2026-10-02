@@ -39,7 +39,7 @@ export async function updatePdiStatus(demoId: string, status: StaffPdiStatus) {
     `/api/staff/demos/${encodeURIComponent(demoId)}/pdi`,
     {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, scheduledDate }),
     },
   );
 }
@@ -98,6 +98,7 @@ export async function updateSubletStatus(
   demoId: string,
   subletId: string,
   status: StaffSubletStatus,
+  scheduledDate?: string,
 ) {
   return staffRequest<{ ok: true; status: StaffSubletStatus }>(
     `/api/staff/demos/${encodeURIComponent(demoId)}/sublets/${encodeURIComponent(subletId)}`,
@@ -123,6 +124,7 @@ export interface SaveDemoPayload {
     id?: string;
     type: string;
     status: StaffSubletStatus;
+    scheduledDate?: string;
   };
   notesToAdd: Array<{
     type: StaffNoteKind;
