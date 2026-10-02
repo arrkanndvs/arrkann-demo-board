@@ -3,12 +3,17 @@ import {
   archiveNotice,
   createNotice,
   loadStaffNotices,
+  removeNoticeImage,
   updateNotice,
+  uploadNoticeImage,
   type SaveNoticePayload,
   type StaffNotice,
   type StaffNoticeDealership,
   type StaffNoticeScope,
 } from "../api/staffApi";
+
+type NoticeImageLayout = "text" | "image-text" | "image-only";
+type NoticeImageFit = "contain" | "cover";
 
 interface NoticeDraft {
   id?: string;
@@ -21,6 +26,10 @@ interface NoticeDraft {
   bodyText: string;
   displaySeconds: number;
   isActive: boolean;
+  imageLayout: NoticeImageLayout;
+  imageFit: NoticeImageFit;
+  imageUrl?: string;
+  hasImage: boolean;
   canEdit: boolean;
 }
 
@@ -41,6 +50,9 @@ function newNoticeDraft(): NoticeDraft {
     bodyText: "",
     displaySeconds: 12,
     isActive: true,
+    imageLayout: "text",
+    imageFit: "contain",
+    hasImage: false,
     canEdit: true,
   };
 }
@@ -57,6 +69,10 @@ function draftFromNotice(notice: StaffNotice): NoticeDraft {
     bodyText: notice.bodyText,
     displaySeconds: notice.displaySeconds,
     isActive: notice.isActive,
+    imageLayout: notice.imageLayout,
+    imageFit: notice.imageFit,
+    imageUrl: notice.imageUrl,
+    hasImage: notice.hasImage,
     canEdit: notice.canEdit,
   };
 }
@@ -91,9 +107,35 @@ export function NoticesPage({
   const [notices, setNotices] = useState<StaffNotice[]>([]);
   const [dealerships, setDealerships] = useState<StaffNoticeDealership[]>([]);
   const [draft, setDraft] = useState<NoticeDraft | null>(null);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
+  const [removeExistingImage, setRemoveExistingImage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function clearPendingImage() {
+    if (pendingImageUrl) URL.revokeObjectURL(pendingImageUrl);
+    setPendingImage(null);
+    setPendingImageUrl(null);
+  }
+
+  function openDraft(next: NoticeDraft) {
+    clearPendingImage();
+    setRemoveExistingImage(false);
+    setError(null);
+    setDraft(next);
+  }
+
+  function closeDraft() {
+    clearPendingImage();
+    setRemoveExistingImage(false);
+    setDraft(null);
+  }
+
+  useEffect(() => () => {
+    if (pendingImageUrl) URL.revokeObjectURL(pendingImageUrl);
+  }, [pendingImageUrl]);
 
   async function reload() {
     const data = await loadStaffNotices(dealershipCode);
@@ -137,9 +179,39 @@ export function NoticesPage({
     [notices],
   );
 
+  const previewImageUrl = pendingImageUrl
+    ?? (!removeExistingImage ? draft?.imageUrl : undefined);
+  const effectiveHasImage = Boolean(pendingImage || (draft?.hasImage && !removeExistingImage));
+
+  function chooseImage(file?: File) {
+    if (!file || !draft) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Use a JPG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("The image must be 5 MB or smaller.");
+      return;
+    }
+
+    clearPendingImage();
+    setPendingImage(file);
+    setPendingImageUrl(URL.createObjectURL(file));
+    setRemoveExistingImage(false);
+    setError(null);
+    if (draft.imageLayout === "text") {
+      setDraft({ ...draft, imageLayout: "image-text" });
+    }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || saving || !draft.canEdit) return;
+
+    if (draft.imageLayout !== "text" && !effectiveHasImage) {
+      setError("Choose an image, or change the display style to Text only.");
+      return;
+    }
 
     const payload: SaveNoticePayload = {
       dealershipCode,
@@ -152,19 +224,43 @@ export function NoticesPage({
       bodyText: draft.bodyText,
       displaySeconds: draft.displaySeconds,
       isActive: draft.isActive,
+      imageLayout: draft.imageLayout,
+      imageFit: draft.imageFit,
     };
 
     setSaving(true);
     setError(null);
 
     try {
-      if (draft.id) {
-        await updateNotice(draft.id, payload);
+      let noticeId = draft.id;
+      const isNew = !noticeId;
+
+      if (noticeId) {
+        await updateNotice(noticeId, payload);
       } else {
-        await createNotice(payload);
+        const createPayload = pendingImage && payload.isActive
+          ? { ...payload, isActive: false }
+          : payload;
+        const created = await createNotice(createPayload);
+        noticeId = created.id;
       }
+
+      if (!noticeId) throw new Error("Notice could not be created.");
+
+      if (removeExistingImage && draft.hasImage) {
+        await removeNoticeImage(noticeId);
+      }
+
+      if (pendingImage) {
+        await uploadNoticeImage(noticeId, pendingImage);
+      }
+
+      if (isNew && pendingImage && payload.isActive) {
+        await updateNotice(noticeId, payload);
+      }
+
       await reload();
-      setDraft(null);
+      closeDraft();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save Notice.");
     } finally {
@@ -181,7 +277,7 @@ export function NoticesPage({
     try {
       await archiveNotice(draft.id);
       await reload();
-      setDraft(null);
+      closeDraft();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to archive Notice.");
     } finally {
@@ -211,7 +307,7 @@ export function NoticesPage({
         <button
           type="button"
           className="staff-primary-button"
-          onClick={() => setDraft(newNoticeDraft())}
+          onClick={() => openDraft(newNoticeDraft())}
         >
           + Add Notice
         </button>
@@ -249,7 +345,7 @@ export function NoticesPage({
                       draft?.id === notice.id ? "notice-admin-card--selected" : "",
                     ].filter(Boolean).join(" ")}
                     key={notice.id}
-                    onClick={() => setDraft(draftFromNotice(notice))}
+                    onClick={() => openDraft(draftFromNotice(notice))}
                   >
                     <div className="notice-admin-card__top">
                       <span className={`notice-admin-status notice-admin-status--${status.tone}`}>
@@ -257,9 +353,16 @@ export function NoticesPage({
                       </span>
                       <small>{notice.startDate} → {notice.endDate}</small>
                     </div>
-                    {notice.label && <em>{notice.label}</em>}
-                    <strong>{notice.title}</strong>
-                    <p>{notice.bodyText}</p>
+                    <div className="notice-admin-card__body">
+                      {notice.imageUrl && (
+                        <img src={notice.imageUrl} alt="" className="notice-admin-card__thumb" />
+                      )}
+                      <div>
+                        {notice.label && <em>{notice.label}</em>}
+                        <strong>{notice.title}</strong>
+                        <p>{notice.bodyText || (notice.hasImage ? "Image Notice" : "")}</p>
+                      </div>
+                    </div>
                     <footer>
                       <span>{audienceLabel(notice, dealershipName)}</span>
                       {!notice.canEdit && <span>Read only</span>}
@@ -284,7 +387,7 @@ export function NoticesPage({
                   <span className="eyebrow">{draft.id ? "Edit Notice" : "New Notice"}</span>
                   <h2>{draft.title || "New Notice"}</h2>
                 </div>
-                <button type="button" onClick={() => setDraft(null)}>×</button>
+                <button type="button" onClick={closeDraft}>×</button>
               </header>
 
               {!draft.canEdit && (
@@ -397,10 +500,83 @@ export function NoticesPage({
                     value={draft.bodyText}
                     disabled={!draft.canEdit}
                     onChange={(event) => setDraft({ ...draft, bodyText: event.target.value })}
-                    placeholder="Enter the message that should appear on the TV board."
-                    required
+                    placeholder={draft.imageLayout === "image-only"
+                      ? "Optional for Image only Notices"
+                      : "Enter the message that should appear on the TV board."}
+                    required={draft.imageLayout !== "image-only"}
                   />
                 </label>
+
+                <section className="notice-image-editor">
+                  <div className="notice-image-editor__heading">
+                    <div>
+                      <strong>Image</strong>
+                      <span>Optional · JPG, PNG or WebP · maximum 5 MB</span>
+                    </div>
+                    {draft.canEdit && (
+                      <label className="notice-image-upload-button">
+                        {effectiveHasImage ? "Replace Image" : "Choose Image"}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(event) => chooseImage(event.target.files?.[0])}
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {previewImageUrl ? (
+                    <div className="notice-image-editor__preview">
+                      <img src={previewImageUrl} alt="Notice preview" />
+                      {draft.canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearPendingImage();
+                            setRemoveExistingImage(true);
+                            setDraft({ ...draft, imageLayout: "text" });
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="notice-image-editor__empty">No image selected</div>
+                  )}
+
+                  <div className="admin-form-grid">
+                    <label className="admin-field">
+                      <span>Display Style</span>
+                      <select
+                        value={draft.imageLayout}
+                        disabled={!draft.canEdit}
+                        onChange={(event) => setDraft({
+                          ...draft,
+                          imageLayout: event.target.value as NoticeImageLayout,
+                        })}
+                      >
+                        <option value="text">Text only</option>
+                        <option value="image-text">Image + Text</option>
+                        <option value="image-only">Image only</option>
+                      </select>
+                    </label>
+                    <label className="admin-field">
+                      <span>Image Fit</span>
+                      <select
+                        value={draft.imageFit}
+                        disabled={!draft.canEdit || draft.imageLayout === "text"}
+                        onChange={(event) => setDraft({
+                          ...draft,
+                          imageFit: event.target.value as NoticeImageFit,
+                        })}
+                      >
+                        <option value="contain">Fit entire image</option>
+                        <option value="cover">Fill image area</option>
+                      </select>
+                    </label>
+                  </div>
+                </section>
 
                 <label className="notice-active-toggle">
                   <input
@@ -416,10 +592,28 @@ export function NoticesPage({
                 </label>
               </div>
 
-              <div className="notice-preview">
-                <span className="eyebrow">{draft.label || "NOTICE"}</span>
-                <h3>{draft.title || "Notice headline"}</h3>
-                <p>{draft.bodyText || "Your Notice message will appear here."}</p>
+              <div className={`notice-preview notice-preview--${draft.imageLayout}`}>
+                {previewImageUrl && draft.imageLayout !== "text" && (
+                  <div className="notice-preview__image">
+                    <img
+                      src={previewImageUrl}
+                      alt=""
+                      style={{ objectFit: draft.imageFit }}
+                    />
+                  </div>
+                )}
+                {draft.imageLayout !== "image-only" && (
+                  <div className="notice-preview__copy">
+                    <span className="eyebrow">{draft.label || "NOTICE"}</span>
+                    <h3>{draft.title || "Notice headline"}</h3>
+                    <p>{draft.bodyText || "Your Notice message will appear here."}</p>
+                  </div>
+                )}
+                {draft.imageLayout === "image-only" && !previewImageUrl && (
+                  <div className="notice-preview__copy">
+                    <h3>Choose an image</h3>
+                  </div>
+                )}
                 <small>{draft.startDate} → {draft.endDate} · {draft.displaySeconds} sec</small>
               </div>
 
@@ -430,7 +624,7 @@ export function NoticesPage({
                       Archive
                     </button>
                   ) : <span />}
-                  <button type="button" onClick={() => setDraft(null)}>Cancel</button>
+                  <button type="button" onClick={closeDraft}>Cancel</button>
                   <button type="submit" className="staff-primary-button" disabled={saving}>
                     {saving ? "Saving…" : draft.id ? "Save Changes" : "Create Notice"}
                   </button>
