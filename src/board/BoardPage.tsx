@@ -27,8 +27,8 @@ function overallStatus(demo: DemoRecord): OverallStatus {
   const required = [demo.service, demo.detail, demo.protection].filter((s) => s !== "na");
   const subletIncomplete = demo.sublet && demo.sublet.status !== "complete";
 
-  if (required.every((s) => s === "complete") && !subletIncomplete) return "ready";
   if (demo.blocker) return "at-risk";
+  if (required.every((s) => s === "complete") && !subletIncomplete) return "ready";
   if (subletIncomplete || required.some((s) => s === "in-progress" || s === "complete")) return "in-progress";
   return "scheduled";
 }
