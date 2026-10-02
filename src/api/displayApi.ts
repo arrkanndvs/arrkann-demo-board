@@ -83,8 +83,9 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
   }
 
   const payload = await response.json() as Omit<DisplayBootstrap, "demos" | "notices"> & {
-    demos: Array<Omit<DemoRecord, "scheduledAt" | "sublet" | "workItems" | "notes"> & {
+    demos: Array<Omit<DemoRecord, "scheduledAt" | "sublet" | "workItems" | "notes" | "detailClaimedAt"> & {
       scheduledAt: string;
+      detailClaimedAt?: string | null;
       workItems?: Array<{
         id: string;
         catalogId: string;
@@ -119,6 +120,7 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
     demos: payload.demos.map((demo) => ({
       ...demo,
       scheduledAt: new Date(demo.scheduledAt),
+      detailClaimedAt: demo.detailClaimedAt ? new Date(demo.detailClaimedAt) : undefined,
       workItems: demo.workItems?.map((item) => ({
         ...item,
         completedAt: item.completedAt ? new Date(item.completedAt) : undefined,
