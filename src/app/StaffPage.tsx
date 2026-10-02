@@ -21,6 +21,7 @@ import {
   type DemoWorkCategory,
 } from "../data/workCatalog";
 import type { DemoRecord, DetailStatus, SubletStatus, WorkStatus } from "../types";
+import { NoticesPage } from "./NoticesPage";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
 type NoteKind = "note" | "blocker";
@@ -293,7 +294,7 @@ function StaffNav({
   section,
   permissions,
 }: {
-  section: "shop" | "demos";
+  section: "shop" | "demos" | "notices";
   permissions: StaffPermissions;
 }) {
   return (
@@ -308,9 +309,11 @@ function StaffNav({
           Demo Management
         </a>
       )}
-      {permissions.manageNotices
-        ? <span className="staff-app__nav-link staff-app__nav-link--future">Notices · next</span>
-        : null}
+      {permissions.manageNotices && (
+        <a className={section === "notices" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=notices">
+          Notices
+        </a>
+      )}
       {permissions.manageKpis
         ? <span className="staff-app__nav-link staff-app__nav-link--future">KPIs · next</span>
         : null}
@@ -1040,10 +1043,18 @@ export function StaffPage({
     manageCorporateNotices: false,
     multiDealership: false,
   };
-  const requestedSection: "shop" | "demos" = sectionParam === "shop" ? "shop" : "demos";
-  const section: "shop" | "demos" = requestedSection === "demos" && !permissions.manageDemos
-    ? "shop"
-    : requestedSection;
+  const requestedSection: "shop" | "demos" | "notices" =
+    sectionParam === "shop"
+      ? "shop"
+      : sectionParam === "notices"
+        ? "notices"
+        : "demos";
+  const section: "shop" | "demos" | "notices" =
+    requestedSection === "notices" && !permissions.manageNotices
+      ? (permissions.manageDemos ? "demos" : "shop")
+      : requestedSection === "demos" && !permissions.manageDemos
+        ? "shop"
+        : requestedSection;
   const [demos, setDemos] = useState<StaffDemo[]>([]);
   const [dealershipName, setDealershipName] = useState(access?.name ?? "Calgary East");
   const [loading, setLoading] = useState(true);
@@ -1268,6 +1279,12 @@ export function StaffPage({
             onSubletChange={persistSublet}
             onAddNote={persistNote}
             onResolveNote={persistResolveNote}
+          />
+        ) : section === "notices" ? (
+          <NoticesPage
+            dealershipName={dealershipName}
+            dealershipCode={access?.code ?? dealershipCode}
+            canManageCorporateNotices={permissions.manageCorporateNotices}
           />
         ) : (
           <DemoManagementPage
