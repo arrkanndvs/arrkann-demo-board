@@ -3624,3 +3624,31 @@ button, input, select { font: inherit; }
     min-height: 28px;
   }
 }
+
+
+.auth-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #cbd8d6;
+  border-radius: 9px;
+  background: #eef3f2;
+}
+
+.auth-mode button {
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 9px;
+  background: transparent;
+  color: #5a6c6f;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.auth-mode button.is-active {
+  background: white;
+  color: var(--night-sky);
+  box-shadow: 0 2px 6px rgba(14,53,59,.08);
+}
