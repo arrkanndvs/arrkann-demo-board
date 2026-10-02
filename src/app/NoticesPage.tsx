@@ -129,7 +129,7 @@ export function NoticesPage({
     () => [...notices].sort((a, b) => {
       const aStatus = noticeStatus(a).tone;
       const bStatus = noticeStatus(b).tone;
-      const order = { live: 0, scheduled: 1, inactive: 2, expired: 3 };
+      const order: Record<string, number> = { live: 0, scheduled: 1, inactive: 2, expired: 3 };
       const toneDelta = order[aStatus] - order[bStatus];
       if (toneDelta !== 0) return toneDelta;
       return b.startDate.localeCompare(a.startDate);
