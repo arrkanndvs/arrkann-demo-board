@@ -1,4 +1,7 @@
 import http from "node:http";
+import { permissionsForRole, requireDealershipPermission } from "./permissions.js";
+import { archiveDemo } from "./demoArchive.js";
+import { loadDemoForWrite, writeActivity } from "./demoRepository.js";
 import { URL } from "node:url";
 import pg from "pg";
 import sanitizeHtml from "sanitize-html";
@@ -96,30 +99,6 @@ async function verifyStaffToken(req) {
   }
 
   return payload;
-}
-
-function permissionsForRole(role, globalRole) {
-  const corporate = globalRole === "corporate" || globalRole === "system-admin";
-  const manager = role === "manager" || corporate;
-  const admin = role === "admin" || manager;
-  const technician = role === "technician" || admin;
-
-  return {
-    shop: technician,
-    updatePdi: technician,
-    updateDetail: technician,
-    updateWorkItems: technician,
-    updateSublets: technician,
-    addNotesAndBlockers: technician,
-    manageDemos: admin,
-    manageAssignments: admin,
-    manageSublets: admin,
-    manageNotices: admin,
-    manageKpis: manager,
-    manageUsers: manager,
-    manageCorporateNotices: corporate,
-    multiDealership: corporate,
-  };
 }
 
 async function loadStaffIdentity(payload) {
@@ -609,44 +588,6 @@ async function requireStaffIdentity(req) {
   const identity = await loadStaffIdentity(payload);
   if (!identity) throw httpError(403, "Demo Board access has not been granted", "NOT_AUTHORIZED");
   return identity;
-}
-
-function requireDealershipPermission(identity, dealershipId, permission) {
-  const access = identity.dealerships.find((item) => item.id === dealershipId);
-  if (!access || !access.permissions?.[permission]) {
-    throw httpError(403, "You do not have permission for this action", "FORBIDDEN");
-  }
-  return access;
-}
-
-async function loadDemoForWrite(client, demoId) {
-  const result = await client.query(
-    `SELECT id, dealership_id, pdi_status, detail_status, detail_claimed_at, customer_name, scheduled_at
-     FROM demo_records
-     WHERE id = $1
-       AND archived_at IS NULL
-     FOR UPDATE`,
-    [demoId],
-  );
-  if (result.rowCount === 0) throw httpError(404, "Demo not found", "DEMO_NOT_FOUND");
-  return result.rows[0];
-}
-
-async function writeActivity(client, demoId, actorUserId, eventType, fieldName, oldValue, newValue, metadata = {}) {
-  await client.query(
-    `INSERT INTO demo_activity_log
-       (demo_id, actor_user_id, event_type, field_name, old_value, new_value, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-    [
-      demoId,
-      actorUserId,
-      eventType,
-      fieldName || null,
-      oldValue == null ? null : String(oldValue),
-      newValue == null ? null : String(newValue),
-      JSON.stringify(metadata),
-    ],
-  );
 }
 
 async function syncDetailStatusFromWork(client, demoId, actorUserId) {
@@ -1618,6 +1559,21 @@ const server = http.createServer(async (req, res) => {
       sendStaffError(res, error);
     } finally {
       if (client) client.release();
+    }
+    return;
+  }
+
+  const demoDeleteMatch = /^\/api\/staff\/demos\/([^/]+)\/archive$/.exec(url.pathname);
+  if (req.method === "POST" && demoDeleteMatch) {
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = await readJsonBody(req);
+      const result = await archiveDemo({
+        pool: staffPool, identity, demoId: demoDeleteMatch[1], body,
+      });
+      sendJson(res, 200, result);
+    } catch (error) {
+      sendStaffError(res, error);
     }
     return;
   }

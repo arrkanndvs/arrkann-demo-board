@@ -1,3 +1,4 @@
+import { subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 import { mockDemos } from "../data/mockDemos";
@@ -417,7 +418,7 @@ export function BoardPage() {
     const refresh = async () => {
       try {
         const data = await loadDisplayBootstrap();
-        if (mounted) setDisplayData(data);
+        if (mounted) setDisplayData({ ...data, demos: excludeArchivedDemos(data.demos) });
       } catch (error) {
         console.error("Unable to refresh display data; using local fallback data.", error);
       }
@@ -425,10 +426,17 @@ export function BoardPage() {
 
     void refresh();
     const timer = window.setInterval(refresh, 15_000);
+    const unsubscribe = subscribeDemoArchived((id) => {
+      setDisplayData((current) => current
+        ? { ...current, demos: current.demos.filter((demo) => demo.id !== id) }
+        : current);
+      void refresh();
+    });
 
     return () => {
       mounted = false;
       window.clearInterval(timer);
+      unsubscribe();
     };
   }, []);
 

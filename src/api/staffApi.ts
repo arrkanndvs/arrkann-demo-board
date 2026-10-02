@@ -4,6 +4,14 @@ export type StaffNoteKind = "note" | "blocker";
 export type StaffPdiStatus = "not-started" | "in-progress" | "complete";
 export type StaffWorkItemStatus = "not-started" | "complete";
 export type StaffSubletStatus = "required" | "scheduled" | "complete";
+export type DemoDeleteReason = "customer-cancelled" | "created-in-error" | "other";
+
+export async function archiveDemoRecord(demoId: string, reason: DemoDeleteReason, reasonDetail: string) {
+  return staffRequest<{ ok: true; id: string }>(
+    `/api/staff/demos/${encodeURIComponent(demoId)}/archive`,
+    { method: "POST", body: JSON.stringify({ confirmed: true, reason, reasonDetail }) },
+  );
+}
 
 function apiBaseUrl() {
   const value = import.meta.env.VITE_API_BASE_URL as string | undefined;
