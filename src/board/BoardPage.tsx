@@ -188,15 +188,33 @@ function NoticeSlide({
   total: number;
   durationMs: number;
 }) {
+  const imageLayout = item.imageUrl ? (item.imageLayout ?? "image-text") : "text";
+  const imageFit = item.imageFit ?? "contain";
+
   return (
-    <section className="notice-page">
+    <section className={`notice-page notice-page--${imageLayout}`}>
       <div className="notice-page__content">
-        <span className="notice-page__eyebrow">{item.label ?? "Team Notice"}</span>
-        <h2>{item.title}</h2>
-        <div
-          className="notice-page__rich-text"
-          dangerouslySetInnerHTML={{ __html: sanitizeNoticeHtml(item.richTextHtml) }}
-        />
+        {item.imageUrl && imageLayout !== "text" && (
+          <div className="notice-page__image-wrap">
+            <img
+              className="notice-page__image"
+              src={item.imageUrl}
+              alt=""
+              style={{ objectFit: imageFit }}
+            />
+          </div>
+        )}
+
+        {imageLayout !== "image-only" && (
+          <div className="notice-page__copy">
+            <span className="notice-page__eyebrow">{item.label ?? "Team Notice"}</span>
+            <h2>{item.title}</h2>
+            <div
+              className="notice-page__rich-text"
+              dangerouslySetInnerHTML={{ __html: sanitizeNoticeHtml(item.richTextHtml) }}
+            />
+          </div>
+        )}
       </div>
       <div className="notice-page__footer">
         <span>{total > 1 ? `Notice ${index + 1} of ${total}` : "Team Notice"}</span>
