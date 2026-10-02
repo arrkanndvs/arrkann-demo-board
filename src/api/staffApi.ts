@@ -148,3 +148,83 @@ export async function updateDemoRecord(demoId: string, payload: SaveDemoPayload)
     },
   );
 }
+
+
+export type StaffNoticeScope = "dealership" | "selected" | "corporate";
+
+export interface StaffNotice {
+  id: string;
+  audienceScope: StaffNoticeScope;
+  dealershipCode?: string;
+  targetDealershipCodes: string[];
+  startDate: string;
+  endDate: string;
+  label: string;
+  title: string;
+  bodyText: string;
+  richTextHtml: string;
+  displaySeconds: number;
+  priority: number;
+  isActive: boolean;
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StaffNoticeDealership {
+  code: string;
+  name: string;
+}
+
+export interface StaffNoticesResponse {
+  notices: StaffNotice[];
+  dealerships: StaffNoticeDealership[];
+  canManageCorporateNotices: boolean;
+}
+
+export interface SaveNoticePayload {
+  dealershipCode: string;
+  audienceScope: StaffNoticeScope;
+  targetDealershipCodes?: string[];
+  startDate: string;
+  endDate: string;
+  label: string;
+  title: string;
+  bodyText: string;
+  displaySeconds: number;
+  isActive: boolean;
+}
+
+export async function loadStaffNotices(dealershipCode: string) {
+  return staffRequest<StaffNoticesResponse>(
+    `/api/staff/notices?dealership=${encodeURIComponent(dealershipCode)}`,
+    { method: "GET" },
+  );
+}
+
+export async function createNotice(payload: SaveNoticePayload) {
+  return staffRequest<{ ok: true; id: string }>("/api/staff/notices", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateNotice(noticeId: string, payload: SaveNoticePayload) {
+  return staffRequest<{ ok: true; id: string }>(
+    `/api/staff/notices/${encodeURIComponent(noticeId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function archiveNotice(noticeId: string) {
+  return staffRequest<{ ok: true }>(
+    `/api/staff/notices/${encodeURIComponent(noticeId)}/archive`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({}),
+    },
+  );
+}
