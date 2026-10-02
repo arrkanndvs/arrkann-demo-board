@@ -1,3 +1,4 @@
+import { detailProgress } from "../../shared/demoWorkflow.js";
 import {
   useEffect,
   useMemo,
@@ -1169,7 +1170,7 @@ export function StaffPage({
   }
 
   async function persistDetail(demoId: string, status: "in-progress") {
-    updateDemoLocal(demoId, (demo) => ({ ...demo, detailStatus: status }));
+    updateDemoLocal(demoId, (demo) => ({ ...demo, detailStatus: status, detailClaimedAt: new Date() }));
     try {
       await updateDetailStatus(demoId, status);
     } catch (error) {
@@ -1185,18 +1186,19 @@ export function StaffPage({
       const detailerWork = workItems.filter((item) =>
         item.category === "detail" || item.category === "protection"
       );
-      const allComplete = detailerWork.length > 0
-        && detailerWork.every((item) => item.complete);
-      const anyComplete = detailerWork.some((item) => item.complete);
-
+      const resetClaim = !complete && Boolean(demo.workItems.find((item) => item.catalogId === catalogId)?.complete)
+        && !detailerWork.some((item) => item.complete);
+      const progress = detailProgress({
+        assignedCount: detailerWork.length,
+        completedCount: detailerWork.filter((item) => item.complete).length,
+        claimedAt: demo.detailClaimedAt,
+        resetClaim,
+      });
       return {
         ...demo,
         workItems,
-        detailStatus: allComplete
-          ? "complete"
-          : (demo.detailStatus === "in-progress" || demo.detailStatus === "complete" || anyComplete)
-            ? "in-progress"
-            : "not-started",
+        detailStatus: progress.status,
+        detailClaimedAt: progress.claimed ? demo.detailClaimedAt : undefined,
       };
     });
 

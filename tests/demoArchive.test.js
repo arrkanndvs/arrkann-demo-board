@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { archiveDemo, validateArchiveRequest } from "../server/demoArchive.js";
 import { permissionsForRole } from "../server/permissions.js";
+import { syncDetailStatusFromWork } from "../server/detailWorkflow.js";
+import { detailProgress, deriveStage } from "../shared/demoWorkflow.js";
 
 const db = new PGlite();
 let store, otherStore, actor, boardQuery;
@@ -116,4 +118,70 @@ test("archive and audit insert roll back together if audit fails; connection is 
     writeActivity() { throw new Error("Simulated audit failure"); } }), /Simulated audit failure/);
   assert.equal(await active(id), 1);
   assert.equal(releases, beforeReleases + 1);
+});
+
+async function resetDetailFixture(pdiStatus = "complete") {
+  const id = await fixture();
+  await db.query(`UPDATE demo_records SET pdi_status = $2, detail_status = 'complete',
+    detail_claimed_at = now() - interval '1 hour', detail_claimed_by = $3 WHERE id = $1`, [id, pdiStatus, actor]);
+  // Represents the checklist after its last completed item has been unchecked.
+  await db.query(`INSERT INTO demo_activity_log (demo_id, event_type, old_value, new_value)
+    VALUES ($1, 'work-item-status-changed', 'complete', 'not-started')`, [id]);
+  return id;
+}
+
+for (const pdi of ["complete", "not-started"]) {
+  test(`unchecking the last item clears Detail's claim and returns ${pdi === "complete" ? "Ready for Detail" : "Next for tech"}`, async () => {
+    const id = await resetDetailFixture(pdi);
+    const client = await pool.connect();
+    assert.equal(await syncDetailStatusFromWork(client, id, actor, { resetClaimIfNoCompletedWork: true }), "not-started");
+    client.release();
+    const record = (await db.query("SELECT * FROM demo_records WHERE id = $1", [id])).rows[0];
+    assert.equal(record.detail_claimed_at, null);
+    assert.equal(record.detail_claimed_by, null);
+    assert.equal(record.pdi_status, pdi);
+    assert.equal(deriveStage({ pdiStatus: pdi, detailStatus: record.detail_status, protectionStatus: "na",
+      incompleteSublets: 0, pdiTech: "Test Tech" }), pdi === "complete" ? "ready-detail" : "queued");
+    assert.ok((await db.query("SELECT metadata FROM demo_activity_log WHERE demo_id = $1 AND event_type = 'detail-status-changed'", [id])).rows[0].metadata.claimReset);
+  });
+}
+
+test("partial work stays In Detail; clearing all work then reclaiming works before PDI", async () => {
+  const id = await resetDetailFixture("not-started");
+  await db.query(`INSERT INTO demo_work_items (demo_id, catalog_item_id, display_name_snapshot, category_snapshot, status, completed_at)
+    SELECT $1, c.id, c.display_name, c.category, 'complete', now() FROM demo_work_catalog c
+    WHERE NOT EXISTS (SELECT 1 FROM demo_work_items w WHERE w.demo_id = $1 AND w.catalog_item_id = c.id)
+    LIMIT 1`, [id]);
+  const client = await pool.connect();
+  assert.equal(await syncDetailStatusFromWork(client, id, actor, { resetClaimIfNoCompletedWork: true }), "in-progress");
+  assert.ok((await db.query("SELECT detail_claimed_at FROM demo_records WHERE id = $1", [id])).rows[0].detail_claimed_at);
+  await db.query("UPDATE demo_work_items SET status = 'not-started', completed_at = NULL WHERE demo_id = $1", [id]);
+  assert.equal(await syncDetailStatusFromWork(client, id, actor, { resetClaimIfNoCompletedWork: true }), "not-started");
+  // Existing Mark In Detail route explicitly sets the new claim, with no PDI gate.
+  await db.query(`UPDATE demo_records SET detail_status = 'in-progress', detail_claimed_at = now() + interval '1 second',
+    detail_claimed_by = $2 WHERE id = $1`, [id, actor]);
+  assert.equal(await syncDetailStatusFromWork(client, id, actor), "in-progress");
+  assert.equal(deriveStage({ pdiStatus: "not-started", detailStatus: "in-progress", protectionStatus: "na",
+    incompleteSublets: 0, pdiTech: "Test Tech" }), "in-detail");
+  client.release();
+});
+
+test("existing stuck records normalize from work-reset history on the actual board read", async () => {
+  const id = await resetDetailFixture();
+  const row = (await db.query(boardQuery, [store, "America/Edmonton"])).rows.find((row) => row.id === id);
+  const progress = detailProgress({ assignedCount: row.work_items.length, completedCount: 0,
+    claimedAt: row.detail_claimed_at, lastResetAt: row.last_detail_reset_at });
+  assert.equal(progress.status, "not-started");
+  assert.equal(progress.claimed, false);
+  // Read-time correction doesn't edit or reset any live record/history.
+  assert.equal((await db.query("SELECT detail_status FROM demo_records WHERE id = $1", [id])).rows[0].detail_status, "complete");
+});
+
+test("a fresh explicit claim with no checklist progress survives sync and repeated reads", async () => {
+  const id = await fixture();
+  await db.query("UPDATE demo_records SET detail_status = 'in-progress', detail_claimed_at = now(), detail_claimed_by = $2 WHERE id = $1", [id, actor]);
+  const client = await pool.connect();
+  assert.equal(await syncDetailStatusFromWork(client, id, actor), "in-progress");
+  assert.equal(await syncDetailStatusFromWork(client, id, actor), "in-progress");
+  client.release();
 });
