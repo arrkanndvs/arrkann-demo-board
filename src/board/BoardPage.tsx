@@ -258,7 +258,12 @@ export function BoardPage() {
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
-    return requestedLayout === "portrait" ? "portrait" : "landscape";
+    if (requestedLayout === "portrait" || requestedLayout === "landscape") return requestedLayout;
+
+    const savedLayout = window.localStorage.getItem("arrkann-display-layout");
+    if (savedLayout === "portrait" || savedLayout === "landscape") return savedLayout;
+
+    return window.innerHeight > window.innerWidth ? "portrait" : "landscape";
   });
 
   const todayStart = startOfToday();
@@ -331,6 +336,7 @@ export function BoardPage() {
 
   function changeLayout(nextLayout: "landscape" | "portrait") {
     setLayout(nextLayout);
+    window.localStorage.setItem("arrkann-display-layout", nextLayout);
     const url = new URL(window.location.href);
     url.searchParams.set("view", "board");
     url.searchParams.set("layout", nextLayout);
