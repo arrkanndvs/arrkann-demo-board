@@ -187,10 +187,10 @@ function StatusButton({
 function StaffNav({ section }: { section: "shop" | "demos" }) {
   return (
     <nav className="staff-app__nav" aria-label="Staff workspace">
-      <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/app?section=shop">
+      <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=shop">
         Shop Status
       </a>
-      <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/app?section=demos">
+      <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=demos">
         Demo Management
       </a>
       <span className="staff-app__nav-link staff-app__nav-link--future">Notices · next</span>
@@ -672,7 +672,7 @@ export function StaffPage() {
   return (
     <main className="staff-app">
       <header className="staff-app__topbar">
-        <a className="staff-app__brand" href="/app?section=demos">
+        <a className="staff-app__brand" href="/?view=app&section=demos">
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
           <span>
             <strong>Demo Tracking</strong>
