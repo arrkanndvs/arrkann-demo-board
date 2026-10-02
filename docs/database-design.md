@@ -149,3 +149,47 @@ Before staff write endpoints are enabled, `demo_records` should gain an explicit
 - `na` only if a future workflow legitimately requires it
 
 Stage should then be calculated in the API/UI from PDI + Service + Clean + ProPak + Sublet state. This prevents contradictory states such as `READY FOR DETAIL` while PDI is still In Progress.
+
+
+### demo_work_catalog
+Data-driven catalog for Detail and Protection work that can be administered later.
+
+Suggested fields:
+- id
+- code
+- display_name
+- category — `detail` or `protection`
+- default_assigned
+- display_order
+- is_active
+- created_at / updated_at
+
+Initial Detail rows:
+- Interior Clean — default assigned
+- Exterior Clean — default assigned
+
+Initial Protection rows:
+- Paint Protection
+- Mouse Protection
+- Fabric Protection
+- Ceramic Protection
+- Rock Guard
+- Paint Protection Film
+
+### demo_work_items
+Assignment/completion rows for work required on a specific Demo.
+
+Suggested fields:
+- id
+- demo_id
+- catalog_item_id
+- display_name_snapshot
+- category_snapshot
+- status — initially `not-started` / `complete`
+- completed_at
+- completed_by
+- created_at / updated_at
+
+Admins/Managers assign Protection catalog items to a Demo. Interior and Exterior Clean are automatically assigned to every Demo. Technicians can mark assigned work complete but cannot alter the Demo's customer/unit/schedule/assignment fields.
+
+The existing aggregate Service/Clean/ProPak columns should be treated as legacy migration fields once the checklist model is connected. PDI replaces Service as the operational Service status.
