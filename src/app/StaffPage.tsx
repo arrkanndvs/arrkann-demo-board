@@ -368,8 +368,6 @@ function ShopPage({
   const [noteDemoId, setNoteDemoId] = useState<string | null>(null);
   const [noteKind, setNoteKind] = useState<NoteKind>("note");
   const [noteBody, setNoteBody] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
 
   const now = new Date();
@@ -584,6 +582,8 @@ function DemoManagementPage({
   const [search, setSearch] = useState("");
   const [noteKind, setNoteKind] = useState<NoteKind>("note");
   const [noteBody, setNoteBody] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const detailCatalog = workCatalog
     .filter((item) => item.category === "detail" && item.defaultAssigned)
     .sort((a, b) => a.displayOrder - b.displayOrder);
