@@ -4509,3 +4509,340 @@ button, input, select { font: inherit; }
     text-align: center;
   }
 }
+
+
+/* KPI administration workspace */
+.kpi-admin__title-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kpi-admin__display-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #bfd1ce;
+  border-radius: 9px;
+  padding: 10px 13px;
+  background: white;
+  color: var(--night-sky);
+  font-size: 11px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.kpi-admin-layout {
+  display: grid;
+  grid-template-columns: minmax(380px, .9fr) minmax(560px, 1.25fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.kpi-admin-list,
+.kpi-editor {
+  overflow: hidden;
+  border: 1px solid #cedbd9;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 6px 16px rgba(14,53,59,.05);
+}
+
+.kpi-admin-list > header {
+  padding: 16px 18px;
+  border-bottom: 1px solid #dde7e5;
+}
+
+.kpi-admin-list > header h2 {
+  margin: 0;
+  color: var(--night-sky);
+  font-size: 20px;
+}
+
+.kpi-admin-list > header span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.kpi-admin-periods {
+  display: grid;
+  max-height: calc(100vh - 245px);
+  overflow-y: auto;
+}
+
+.kpi-admin-period {
+  width: 100%;
+  display: grid;
+  gap: 11px;
+  padding: 16px;
+  border: 0;
+  border-bottom: 1px solid #e4ecea;
+  background: white;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kpi-admin-period:hover,
+.kpi-admin-period--selected {
+  background: #f2f7f6;
+}
+
+.kpi-admin-period--selected {
+  box-shadow: inset 5px 0 0 var(--night-sky);
+}
+
+.kpi-admin-period__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kpi-admin-period__top > strong {
+  color: var(--night-sky);
+  font-size: 15px;
+}
+
+.kpi-admin-status {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 7px;
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .05em;
+}
+
+.kpi-admin-status--published {
+  background: #cfead6;
+  color: #1f6a43;
+}
+
+.kpi-admin-status--draft {
+  background: #f4e4ad;
+  color: #68510a;
+}
+
+.kpi-admin-period__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kpi-admin-period__metrics > span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #f7faf9;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.kpi-admin-period__metrics strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.kpi-admin-period__metrics small {
+  overflow: hidden;
+  color: #6a7b7d;
+  font-size: 8px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.kpi-editor {
+  position: sticky;
+  top: 92px;
+}
+
+.kpi-editor__fields {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.kpi-editor__group {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d8e3e1;
+  border-radius: 10px;
+  background: #f8faf9;
+}
+
+.kpi-editor__group > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kpi-editor__group > header strong {
+  color: var(--night-sky);
+  font-size: 14px;
+}
+
+.kpi-editor__group > header span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.kpi-editor__progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dfe8e6;
+}
+
+.kpi-editor__progress > span {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--night-sky);
+}
+
+.kpi-editor__progress--parts > span {
+  background: var(--ready);
+}
+
+.kpi-money-input,
+.kpi-percent-input {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #cbd8d6;
+  border-radius: 7px;
+  background: white;
+}
+
+.kpi-percent-input {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.kpi-money-input i,
+.kpi-percent-input i {
+  padding: 0 9px;
+  color: #64777a;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.kpi-money-input input,
+.kpi-percent-input input {
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.kpi-admin-shop-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kpi-notes-input {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.kpi-admin-preview {
+  margin: 0 18px 16px;
+  padding: 15px;
+  border: 1px solid #d5e0de;
+  border-top: 5px solid var(--wheat-field);
+  border-radius: 10px;
+  background: #f8faf9;
+}
+
+.kpi-admin-preview__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 9px;
+}
+
+.kpi-admin-preview__cards > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 11px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid #e0e8e6;
+}
+
+.kpi-admin-preview__cards span {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.kpi-admin-preview__cards strong {
+  overflow: hidden;
+  color: var(--night-sky);
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpi-admin-preview__cards small {
+  color: #627477;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.kpi-editor__footer {
+  align-items: center;
+}
+
+.kpi-editor__footer > .kpi-admin-status {
+  margin-right: auto;
+}
+
+@media (max-width: 1050px) {
+  .kpi-admin-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .kpi-editor {
+    position: static;
+  }
+
+  .kpi-admin-periods {
+    max-height: 380px;
+  }
+}
+
+@media (max-width: 720px) {
+  .kpi-admin__title-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .kpi-admin-period__metrics,
+  .kpi-admin-preview__cards,
+  .kpi-admin-shop-grid {
+    grid-template-columns: 1fr;
+  }
+}
