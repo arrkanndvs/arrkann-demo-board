@@ -10,6 +10,8 @@ ALTER TABLE demo_records
   ADD COLUMN pdi_status text NOT NULL DEFAULT 'not-started'
     CHECK (pdi_status IN ('not-started', 'in-progress', 'complete'));
 
+ALTER TABLE demo_records DISABLE TRIGGER trg_demo_records_updated_at;
+
 UPDATE demo_records
 SET pdi_status = CASE
   WHEN service_status = 'complete' THEN 'complete'
@@ -18,6 +20,8 @@ SET pdi_status = CASE
   WHEN stage = 'in-pdi' THEN 'in-progress'
   ELSE 'not-started'
 END;
+
+ALTER TABLE demo_records ENABLE TRIGGER trg_demo_records_updated_at;
 
 CREATE TABLE demo_work_catalog (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
