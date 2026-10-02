@@ -1,6 +1,18 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from "react";
 import { loadDisplayBootstrap } from "../api/displayApi";
 import { mockDemos } from "../data/mockDemos";
+import {
+  defaultDetailCatalog,
+  protectionCatalog,
+  type DemoWorkCategory,
+} from "../data/workCatalog";
 import type { DemoRecord, SubletStatus, WorkStatus } from "../types";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
@@ -12,8 +24,16 @@ interface StaffNote {
   body: string;
 }
 
+interface StaffWorkItem {
+  catalogId: string;
+  name: string;
+  category: DemoWorkCategory;
+  complete: boolean;
+}
+
 interface StaffDemo extends DemoRecord {
   pdi: PdiStatus;
+  workItems: StaffWorkItem[];
   notes: StaffNote[];
 }
 
@@ -27,14 +47,12 @@ interface DemoDraft {
   demoTech: string;
   pdiTech: string;
   pdi: PdiStatus;
-  service: WorkStatus;
-  detail: WorkStatus;
-  protection: WorkStatus;
+  workItems: StaffWorkItem[];
   subletType: string;
   subletStatus: SubletStatus;
+  notes: StaffNote[];
 }
 
-const workOptions: WorkStatus[] = ["not-started", "in-progress", "complete", "na"];
 const pdiOptions: PdiStatus[] = ["not-started", "in-progress", "complete"];
 const subletOptions: SubletStatus[] = ["required", "scheduled", "complete"];
 
@@ -44,44 +62,67 @@ function pdiFromStage(demo: DemoRecord): PdiStatus {
   return "not-started";
 }
 
+function defaultDetailWork(demo?: DemoRecord): StaffWorkItem[] {
+  const detailComplete = demo?.detail === "complete";
+  const detailInProgress = demo?.detail === "in-progress";
+
+  return defaultDetailCatalog.map((item, index) => ({
+    catalogId: item.id,
+    name: item.name,
+    category: item.category,
+    complete: detailComplete || (detailInProgress && index === 0),
+  }));
+}
+
+function existingProtectionWork(demo?: DemoRecord): StaffWorkItem[] {
+  if (!demo || demo.protection === "na") return [];
+
+  // The current database stores only one aggregate ProPak status. Until work-item
+  // assignments are persisted, map that legacy value to one preview product.
+  const item = protectionCatalog[0];
+  return item
+    ? [{
+        catalogId: item.id,
+        name: item.name,
+        category: item.category,
+        complete: demo.protection === "complete",
+      }]
+    : [];
+}
+
 function toStaffDemo(demo: DemoRecord): StaffDemo {
   return {
     ...demo,
     pdi: pdiFromStage(demo),
+    workItems: [...defaultDetailWork(demo), ...existingProtectionWork(demo)],
     notes: demo.blocker
       ? [{ id: `${demo.id}-blocker`, kind: "blocker", body: demo.blocker }]
       : [],
   };
 }
 
-function statusLabel(status: WorkStatus | PdiStatus | SubletStatus) {
+function statusLabel(status: PdiStatus | SubletStatus) {
   if (status === "not-started") return "Not Started";
   if (status === "in-progress") return "In Progress";
   if (status === "complete") return "Complete";
   if (status === "required") return "Required";
-  if (status === "scheduled") return "Scheduled";
-  return "N/A";
-}
-
-function isDone(status: WorkStatus | PdiStatus) {
-  return status === "complete" || status === "na";
+  return "Scheduled";
 }
 
 function derivedStage(demo: StaffDemo) {
-  const everythingComplete =
-    isDone(demo.pdi)
-    && isDone(demo.service)
-    && isDone(demo.detail)
-    && isDone(demo.protection)
-    && (!demo.sublet || demo.sublet.status === "complete");
+  const workComplete = demo.workItems.every((item) => item.complete);
+  const anyDetailStarted = demo.workItems.some((item) => item.complete);
+  const subletComplete = !demo.sublet || demo.sublet.status === "complete";
 
-  if (everythingComplete) return "COMPLETE";
-  if (demo.pdi === "in-progress") return demo.pdiTech && demo.pdiTech !== "—"
-    ? `PDI: ${demo.pdiTech.toUpperCase()}`
-    : "IN PDI";
-  if (demo.pdi === "complete" && demo.detail === "in-progress") return "IN DETAIL";
-  if (demo.pdi === "complete" && demo.detail === "not-started") return "READY FOR DETAIL";
-  if (demo.pdi === "complete" && demo.detail === "complete") return "WORK REMAINS";
+  if (demo.pdi === "complete" && workComplete && subletComplete) return "COMPLETE";
+  if (demo.pdi === "in-progress") {
+    return demo.pdiTech && demo.pdiTech !== "—"
+      ? `PDI: ${demo.pdiTech.toUpperCase()}`
+      : "IN PDI";
+  }
+  if (demo.pdi === "complete" && !workComplete && anyDetailStarted) return "IN DETAIL";
+  if (demo.pdi === "complete" && !workComplete) return "READY FOR DETAIL";
+  if (demo.pdi === "complete" && workComplete && !subletComplete) return "WORK REMAINS";
   if (demo.pdiTech && demo.pdiTech !== "—") return `NEXT: ${demo.pdiTech.toUpperCase()}`;
   return "UNSCHEDULED";
 }
@@ -135,11 +176,10 @@ function emptyDraft(): DemoDraft {
     demoTech: "—",
     pdiTech: "—",
     pdi: "not-started",
-    service: "not-started",
-    detail: "not-started",
-    protection: "na",
+    workItems: defaultDetailWork(),
     subletType: "",
     subletStatus: "required",
+    notes: [],
   };
 }
 
@@ -154,34 +194,11 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
     demoTech: demo.demoTech,
     pdiTech: demo.pdiTech,
     pdi: demo.pdi,
-    service: demo.service,
-    detail: demo.detail,
-    protection: demo.protection,
+    workItems: demo.workItems.map((item) => ({ ...item })),
     subletType: demo.sublet?.type ?? "",
     subletStatus: demo.sublet?.status ?? "required",
+    notes: demo.notes.map((note) => ({ ...note })),
   };
-}
-
-function StatusButton({
-  label,
-  value,
-  onClick,
-}: {
-  label: string;
-  value: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`shop-status shop-status--${value}`}
-      onClick={onClick}
-      title="Preview interaction only — not saved to Neon"
-    >
-      <span>{label}</span>
-      <strong>{statusLabel(value as WorkStatus)}</strong>
-    </button>
-  );
 }
 
 function StaffNav({ section }: { section: "shop" | "demos" }) {
@@ -196,6 +213,72 @@ function StaffNav({ section }: { section: "shop" | "demos" }) {
       <span className="staff-app__nav-link staff-app__nav-link--future">Notices · next</span>
       <span className="staff-app__nav-link staff-app__nav-link--future">KPIs · next</span>
     </nav>
+  );
+}
+
+function WorkChecklist({
+  demo,
+  updateDemo,
+}: {
+  demo: StaffDemo;
+  updateDemo: (id: string, updater: (demo: StaffDemo) => StaffDemo) => void;
+}) {
+  const detailItems = demo.workItems.filter((item) => item.category === "detail");
+  const protectionItems = demo.workItems.filter((item) => item.category === "protection");
+
+  function toggleWork(catalogId: string) {
+    updateDemo(demo.id, (current) => ({
+      ...current,
+      workItems: current.workItems.map((item) =>
+        item.catalogId === catalogId ? { ...item, complete: !item.complete } : item
+      ),
+    }));
+  }
+
+  return (
+    <div className="shop-work">
+      <div className="shop-work__group">
+        <div className="shop-work__heading">
+          <strong>Detail</strong>
+          <span>Always required</span>
+        </div>
+        <div className="shop-work__items">
+          {detailItems.map((item) => (
+            <button
+              type="button"
+              className={item.complete ? "shop-work-item shop-work-item--complete" : "shop-work-item"}
+              key={item.catalogId}
+              onClick={() => toggleWork(item.catalogId)}
+            >
+              <i aria-hidden="true">{item.complete ? "✓" : ""}</i>
+              <span>{item.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="shop-work__group">
+        <div className="shop-work__heading">
+          <strong>Protection</strong>
+          <span>{protectionItems.length ? "Assigned products" : "No package assigned"}</span>
+        </div>
+        <div className="shop-work__items">
+          {protectionItems.length ? protectionItems.map((item) => (
+            <button
+              type="button"
+              className={item.complete ? "shop-work-item shop-work-item--complete" : "shop-work-item"}
+              key={item.catalogId}
+              onClick={() => toggleWork(item.catalogId)}
+            >
+              <i aria-hidden="true">{item.complete ? "✓" : ""}</i>
+              <span>{item.name}</span>
+            </button>
+          )) : (
+            <div className="shop-work__none">N/A</div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -250,7 +333,7 @@ function ShopPage({
         <div>
           <span className="eyebrow">{dealershipName} · Technician Preview</span>
           <h1>Shop Status</h1>
-          <p>Fast job updates for PDI, Service, Clean, ProPak, Sublet, Notes and Blockers.</p>
+          <p>Technicians can update PDI, complete assigned Detail/Protection work, and add Notes or Blockers. Demo information is read-only.</p>
         </div>
         <div className="staff-app__view-links">
           <a href="/?view=board&layout=landscape">Open TV Board</a>
@@ -272,9 +355,7 @@ function ShopPage({
       </div>
 
       <section className="shop-list">
-        {visibleDemos.length === 0 && (
-          <div className="staff-empty">No demos in this time range.</div>
-        )}
+        {visibleDemos.length === 0 && <div className="staff-empty">No demos in this time range.</div>}
 
         {visibleDemos.map((demo) => {
           const stage = derivedStage(demo);
@@ -300,59 +381,63 @@ function ShopPage({
                 <div className={`shop-stage shop-stage--${stageTone(stage)}`}>{stage}</div>
               </header>
 
-              <div className="shop-job__statuses">
-                <StatusButton
-                  label="PDI"
-                  value={demo.pdi}
+              <div className="shop-job__pdi">
+                <div>
+                  <span>PDI / Service Status</span>
+                  <small>PDI is the Service status for the Demo.</small>
+                </div>
+                <button
+                  type="button"
+                  className={`shop-pdi-button shop-pdi-button--${demo.pdi}`}
                   onClick={() => updateDemo(demo.id, (current) => ({
                     ...current,
                     pdi: cycleStatus(current.pdi, pdiOptions),
                   }))}
-                />
-                <StatusButton
-                  label="SVC"
-                  value={demo.service}
-                  onClick={() => updateDemo(demo.id, (current) => ({
-                    ...current,
-                    service: cycleStatus(current.service, workOptions),
-                  }))}
-                />
-                <StatusButton
-                  label="CLEAN"
-                  value={demo.detail}
-                  onClick={() => updateDemo(demo.id, (current) => ({
-                    ...current,
-                    detail: cycleStatus(current.detail, workOptions),
-                  }))}
-                />
-                <StatusButton
-                  label="PROPAK"
-                  value={demo.protection}
-                  onClick={() => updateDemo(demo.id, (current) => ({
-                    ...current,
-                    protection: cycleStatus(current.protection, workOptions),
-                  }))}
-                />
-                {demo.sublet ? (
-                  <StatusButton
-                    label={demo.sublet.type}
-                    value={demo.sublet.status}
+                >
+                  {statusLabel(demo.pdi)}
+                </button>
+              </div>
+
+              <WorkChecklist demo={demo} updateDemo={updateDemo} />
+
+              {demo.sublet && (
+                <div className="shop-job__sublet">
+                  <div>
+                    <strong>Sublet</strong>
+                    <span>{demo.sublet.type}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`shop-sublet shop-sublet--${demo.sublet.status}`}
                     onClick={() => updateDemo(demo.id, (current) => ({
                       ...current,
                       sublet: current.sublet
-                        ? {
-                            ...current.sublet,
-                            status: cycleStatus(current.sublet.status, subletOptions),
-                          }
+                        ? { ...current.sublet, status: cycleStatus(current.sublet.status, subletOptions) }
                         : undefined,
                     }))}
-                  />
-                ) : (
-                  <div className="shop-status shop-status--na shop-status--static">
-                    <span>SUBLET</span>
-                    <strong>N/A</strong>
-                  </div>
-                )}
+                  >
+                    {statusLabel(demo.sublet.status)}
+                  </button>
+                </div>
+              )}
+
+              <div className="shop-job__communication">
+                <div>
+                  <strong>Job Notes & Blockers</strong>
+                  <span>Visible to the shop and on the Demo Board when relevant.</span>
+                </div>
+                <div className="shop-job__actions">
+                  <button type="button" onClick={() => {
+                    setNoteDemoId(demo.id);
+                    setNoteKind("note");
+                    setNoteBody("");
+                  }}>+ Job Note</button>
+                  <button type="button" className="shop-job__blocker-button" onClick={() => {
+                    setNoteDemoId(demo.id);
+                    setNoteKind("blocker");
+                    setNoteBody("");
+                  }}>+ Blocker / At Risk</button>
+                </div>
               </div>
 
               {(blockers.length > 0 || notes.length > 0) && (
@@ -371,19 +456,6 @@ function ShopPage({
                   ))}
                 </div>
               )}
-
-              <div className="shop-job__actions">
-                <button type="button" onClick={() => {
-                  setNoteDemoId(noteDemoId === demo.id ? null : demo.id);
-                  setNoteKind("note");
-                  setNoteBody("");
-                }}>+ Job Note</button>
-                <button type="button" className="shop-job__blocker-button" onClick={() => {
-                  setNoteDemoId(demo.id);
-                  setNoteKind("blocker");
-                  setNoteBody("");
-                }}>+ Blocker</button>
-              </div>
 
               {noteDemoId === demo.id && (
                 <form className="shop-note-composer" onSubmit={(event) => addNote(event, demo.id)}>
@@ -420,10 +492,12 @@ function DemoManagementPage({
 }: {
   demos: StaffDemo[];
   dealershipName: string;
-  setDemos: React.Dispatch<React.SetStateAction<StaffDemo[]>>;
+  setDemos: Dispatch<SetStateAction<StaffDemo[]>>;
 }) {
   const [draft, setDraft] = useState<DemoDraft | null>(null);
   const [search, setSearch] = useState("");
+  const [noteKind, setNoteKind] = useState<NoteKind>("note");
+  const [noteBody, setNoteBody] = useState("");
 
   const technicians = useMemo(() => {
     const names = new Set<string>(["—"]);
@@ -445,12 +519,54 @@ function DemoManagementPage({
     );
   }, [demos, search]);
 
+  function toggleProtection(catalogId: string) {
+    if (!draft) return;
+    const existing = draft.workItems.find((item) => item.catalogId === catalogId);
+    const catalogItem = protectionCatalog.find((item) => item.id === catalogId);
+    if (!catalogItem) return;
+
+    setDraft({
+      ...draft,
+      workItems: existing
+        ? draft.workItems.filter((item) => item.catalogId !== catalogId)
+        : [...draft.workItems, {
+            catalogId: catalogItem.id,
+            name: catalogItem.name,
+            category: catalogItem.category,
+            complete: false,
+          }],
+    });
+  }
+
+  function addDraftNote(event: FormEvent) {
+    event.preventDefault();
+    if (!draft) return;
+    const body = noteBody.trim();
+    if (!body) return;
+
+    setDraft({
+      ...draft,
+      notes: [...draft.notes, {
+        id: `${draft.id ?? "new"}-preview-${Date.now()}`,
+        kind: noteKind,
+        body,
+      }],
+    });
+    setNoteBody("");
+    setNoteKind("note");
+  }
+
   function saveDraft(event: FormEvent) {
     event.preventDefault();
     if (!draft) return;
 
     const scheduledAt = new Date(draft.scheduledLocal);
     const existing = draft.id ? demos.find((demo) => demo.id === draft.id) : undefined;
+    const detailItems = draft.workItems.filter((item) => item.category === "detail");
+    const protectionItems = draft.workItems.filter((item) => item.category === "protection");
+    const detailComplete = detailItems.every((item) => item.complete);
+    const protectionComplete = protectionItems.every((item) => item.complete);
+
     const next: StaffDemo = {
       id: draft.id ?? `preview-${Date.now()}`,
       scheduledAt,
@@ -461,12 +577,14 @@ function DemoManagementPage({
       demoTech: draft.demoTech,
       pdiTech: draft.pdiTech,
       pdi: draft.pdi,
-      service: draft.service,
-      detail: draft.detail,
-      protection: draft.protection,
+      workItems: draft.workItems.map((item) => ({ ...item })),
+      // Legacy aggregate fields are kept only so the current display type remains compatible.
+      service: existing?.service ?? "not-started",
+      detail: detailComplete ? "complete" : detailItems.some((item) => item.complete) ? "in-progress" : "not-started",
+      protection: protectionItems.length === 0 ? "na" : protectionComplete ? "complete" : "not-started",
       stage: existing?.stage ?? "unscheduled",
       blocker: existing?.blocker,
-      notes: existing?.notes ?? [],
+      notes: draft.notes.map((note) => ({ ...note })),
       sublet: draft.subletType.trim()
         ? {
             type: draft.subletType.trim(),
@@ -481,6 +599,8 @@ function DemoManagementPage({
       return [...without, next].sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
     });
     setDraft(null);
+    setNoteBody("");
+    setNoteKind("note");
   }
 
   return (
@@ -489,7 +609,7 @@ function DemoManagementPage({
         <div>
           <span className="eyebrow">{dealershipName} · Admin / Manager Preview</span>
           <h1>Demo Management</h1>
-          <p>Create and schedule demos, assign staff, update work status and manage sublets.</p>
+          <p>Admins and Managers control Demo information, scheduling, assignments, work requirements and operational notes.</p>
         </div>
         <button className="staff-primary-button" type="button" onClick={() => setDraft(emptyDraft())}>+ Add Demo</button>
       </div>
@@ -595,12 +715,44 @@ function DemoManagementPage({
               </div>
 
               <div className="admin-editor__section">
-                <h3>Work Status</h3>
-                <div className="admin-status-grid">
-                  <label><span>PDI</span><select value={draft.pdi} onChange={(event) => setDraft({ ...draft, pdi: event.target.value as PdiStatus })}>{pdiOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}</select></label>
-                  <label><span>Service</span><select value={draft.service} onChange={(event) => setDraft({ ...draft, service: event.target.value as WorkStatus })}>{workOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}</select></label>
-                  <label><span>Clean</span><select value={draft.detail} onChange={(event) => setDraft({ ...draft, detail: event.target.value as WorkStatus })}>{workOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}</select></label>
-                  <label><span>ProPak</span><select value={draft.protection} onChange={(event) => setDraft({ ...draft, protection: event.target.value as WorkStatus })}>{workOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}</select></label>
+                <h3>PDI / Service Status</h3>
+                <div className="admin-status-grid admin-status-grid--single">
+                  <label>
+                    <span>PDI</span>
+                    <select value={draft.pdi} onChange={(event) => setDraft({ ...draft, pdi: event.target.value as PdiStatus })}>
+                      {pdiOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div className="admin-editor__section">
+                <h3>Detail Requirements</h3>
+                <p className="admin-editor__help">Interior and Exterior Clean are always assigned to every Demo.</p>
+                <div className="admin-assignment-list admin-assignment-list--fixed">
+                  {defaultDetailCatalog.map((item) => (
+                    <div className="admin-assignment" key={item.id}>
+                      <i>✓</i>
+                      <span>{item.name}</span>
+                      <small>Always assigned</small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="admin-editor__section">
+                <h3>Protection Packages</h3>
+                <p className="admin-editor__help">Select every product assigned to this Demo. The list will come from an administrable database catalog.</p>
+                <div className="admin-protection-grid">
+                  {protectionCatalog.map((item) => {
+                    const selected = draft.workItems.some((work) => work.catalogId === item.id);
+                    return (
+                      <label className={selected ? "admin-protection-option admin-protection-option--selected" : "admin-protection-option"} key={item.id}>
+                        <input type="checkbox" checked={selected} onChange={() => toggleProtection(item.id)} />
+                        <span>{item.name}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -617,6 +769,32 @@ function DemoManagementPage({
                       {subletOptions.map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}
                     </select>
                   </label>
+                </div>
+              </div>
+
+              <div className="admin-editor__section">
+                <h3>Job Notes & Blockers</h3>
+                <div className="admin-note-list">
+                  {draft.notes.map((note) => (
+                    <div className={note.kind === "blocker" ? "admin-note admin-note--blocker" : "admin-note"} key={note.id}>
+                      <strong>{note.kind === "blocker" ? "BLOCKER / AT RISK" : "JOB NOTE"}</strong>
+                      <span>{note.body}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="admin-note-composer">
+                  <div className="shop-note-composer__kind">
+                    <button type="button" className={noteKind === "note" ? "is-active" : ""} onClick={() => setNoteKind("note")}>Job Note</button>
+                    <button type="button" className={noteKind === "blocker" ? "is-active is-blocker" : ""} onClick={() => setNoteKind("blocker")}>Blocker / At Risk</button>
+                  </div>
+                  <textarea
+                    value={noteBody}
+                    onChange={(event) => setNoteBody(event.target.value)}
+                    placeholder={noteKind === "blocker"
+                      ? "Example: Waiting parts — thermostat ETA 1:00 PM"
+                      : "Add an operational note"}
+                  />
+                  <button type="button" onClick={(event) => addDraftNote(event as unknown as FormEvent)}>Add Note to Preview</button>
                 </div>
               </div>
 
