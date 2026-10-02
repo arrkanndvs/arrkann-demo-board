@@ -39,6 +39,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -60,6 +61,7 @@ function AuthPage() {
 
     setBusy(true);
     setMessage(null);
+    setInfoMessage(null);
 
     try {
       const result = mode === "create"
@@ -84,6 +86,38 @@ function AuthPage() {
     } finally {
       setBusy(false);
     }
+  async function requestPasswordSetup() {
+    if (!authClient) return;
+    const targetEmail = email.trim();
+    if (!targetEmail) {
+      setMessage("Enter your ArrKann email address first.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage(null);
+    setInfoMessage(null);
+
+    try {
+      const redirectTo = `${window.location.origin}/?view=app&auth=reset`;
+      const result = await authClient.requestPasswordReset({
+        email: targetEmail,
+        redirectTo,
+      });
+
+      if (result?.error) {
+        setMessage(result.error.message || "Unable to send the password setup email.");
+        return;
+      }
+
+      setInfoMessage("Password setup email sent. Check your ArrKann inbox and follow the link.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to send the password setup email.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   }
 
   return (
@@ -266,7 +300,117 @@ function ConfiguredAuthGate() {
   return <AuthorizedStaffApp />;
 }
 
+function ResetPasswordPage() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token");
+  const resetError = params.get("error");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(
+    resetError ? "This password setup link is invalid or has expired." : null,
+  );
+  const [complete, setComplete] = useState(false);
+
+  async function resetPassword(event: FormEvent) {
+    event.preventDefault();
+    if (!authClient || !token) {
+      setMessage("This password setup link is invalid or has expired.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setMessage("Password must be at least 8 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setMessage("Passwords do not match.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage(null);
+
+    try {
+      const result = await authClient.resetPassword({
+        newPassword: password,
+        token,
+      });
+
+      if (result?.error) {
+        setMessage(result.error.message || "Unable to set your password.");
+        return;
+      }
+
+      setComplete(true);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to set your password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (complete) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card auth-card--status">
+          <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
+          <span className="eyebrow">ArrKann RV</span>
+          <h1>Password set</h1>
+          <p>Your Demo Board password is ready.</p>
+          <button type="button" onClick={() => window.location.assign("/?view=app")}>Continue to Sign In</button>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="auth-page">
+      <section className="auth-card">
+        <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
+        <span className="eyebrow">ArrKann RV</span>
+        <h1>Set your Demo Board password</h1>
+        <p>Create a password for your Demo Board account. Do not use your Microsoft password.</p>
+
+        <form onSubmit={resetPassword}>
+          <label>
+            <span>New password</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={8}
+              required
+            />
+          </label>
+          <label>
+            <span>Confirm password</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              minLength={8}
+              required
+            />
+          </label>
+
+          {message && <div className="auth-message auth-message--error">{message}</div>}
+
+          <button type="submit" disabled={busy || !token}>
+            {busy ? "Setting password…" : "Set Password"}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
 export function StaffAuthGate() {
+  const authMode = new URLSearchParams(window.location.search).get("auth");
+
   if (!authClient) {
     return (
       <main className="auth-page">
@@ -277,6 +421,8 @@ export function StaffAuthGate() {
       </main>
     );
   }
+
+  if (authMode === "reset") return <ResetPasswordPage />;
 
   return <ConfiguredAuthGate />;
 }
