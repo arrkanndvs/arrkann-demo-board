@@ -57,7 +57,11 @@ export interface DisplayBootstrap {
 }
 
 function parseLocalDate(value: string) {
-  return new Date(`${value}T00:00:00`);
+  // PostgreSQL DATE values may arrive as either YYYY-MM-DD or an ISO timestamp.
+  // Normalize to the calendar date before creating a local Date so Notice/KPI
+  // date comparisons are not invalidated by an appended second time component.
+  const datePart = value.slice(0, 10);
+  return new Date(`${datePart}T00:00:00`);
 }
 
 function apiBaseUrl() {
