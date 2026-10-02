@@ -3,14 +3,16 @@ import { BetterAuthReactAdapter } from "@neondatabase/auth/react/adapters";
 
 const authUrl = import.meta.env.VITE_NEON_AUTH_URL as string | undefined;
 
-const neonAuth = authUrl
-  ? createInternalNeonAuth(authUrl, { adapter: BetterAuthReactAdapter() })
+const internalAuth = authUrl
+  ? createInternalNeonAuth(authUrl, {
+      adapter: BetterAuthReactAdapter(),
+    })
   : null;
 
-export const authClient = neonAuth?.adapter ?? null;
+export const authClient = internalAuth?.adapter ?? null;
 
-export async function getStaffJwt() {
-  return neonAuth ? neonAuth.getJWTToken() : null;
+export async function getAuthJwtToken() {
+  return internalAuth ? internalAuth.getJWTToken() : null;
 }
 
 export function configuredAuthUrl() {
