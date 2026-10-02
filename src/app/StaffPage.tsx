@@ -385,7 +385,7 @@ function ShopPage({
   onAddNote: (demoId: string, kind: NoteKind, body: string) => Promise<void>;
   onResolveNote: (demoId: string, noteId: string) => Promise<void>;
 }) {
-  const [range, setRange] = useState<"today" | "week" | "all">("today");
+  const [range, setRange] = useState<"today" | "week" | "all">("all");
   const [noteDemoId, setNoteDemoId] = useState<string | null>(null);
   const [noteKind, setNoteKind] = useState<NoteKind>("note");
   const [noteBody, setNoteBody] = useState("");
