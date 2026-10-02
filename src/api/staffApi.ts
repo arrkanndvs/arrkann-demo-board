@@ -282,3 +282,71 @@ export async function removeNoticeImage(noticeId: string) {
     },
   );
 }
+
+
+export type StaffKpiStatus = "draft" | "published";
+
+export interface StaffKpiPeriod {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  serviceGpActual: number;
+  serviceGpBudget: number;
+  partsGpActual: number;
+  partsGpBudget: number;
+  totalWorkdays: number | null;
+  workdaysRemaining: number | null;
+  scheduledTechs: number | null;
+  averageBillingRate: number | null;
+  shopEfficiencyPercent: number | null;
+  status: StaffKpiStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StaffKpisResponse {
+  periods: StaffKpiPeriod[];
+  kpisEnabled: boolean;
+}
+
+export interface SaveKpiPayload {
+  dealershipCode: string;
+  periodStart: string;
+  periodEnd: string;
+  serviceGpActual: number;
+  serviceGpBudget: number;
+  partsGpActual: number;
+  partsGpBudget: number;
+  totalWorkdays: number | null;
+  workdaysRemaining: number | null;
+  scheduledTechs: number | null;
+  averageBillingRate: number | null;
+  shopEfficiencyPercent: number | null;
+  status: StaffKpiStatus;
+  notes: string;
+}
+
+export async function loadStaffKpis(dealershipCode: string) {
+  return staffRequest<StaffKpisResponse>(
+    `/api/staff/kpis?dealership=${encodeURIComponent(dealershipCode)}`,
+    { method: "GET" },
+  );
+}
+
+export async function createKpiPeriod(payload: SaveKpiPayload) {
+  return staffRequest<{ ok: true; id: string; status: StaffKpiStatus }>("/api/staff/kpis", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateKpiPeriod(kpiId: string, payload: SaveKpiPayload) {
+  return staffRequest<{ ok: true; id: string; status: StaffKpiStatus }>(
+    `/api/staff/kpis/${encodeURIComponent(kpiId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
