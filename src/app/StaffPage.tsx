@@ -18,6 +18,37 @@ import type { DemoRecord, SubletStatus, WorkStatus } from "../types";
 type PdiStatus = Exclude<WorkStatus, "na">;
 type NoteKind = "note" | "blocker";
 
+export interface StaffPermissions {
+  shop: boolean;
+  updatePdi: boolean;
+  updateWorkItems: boolean;
+  addNotesAndBlockers: boolean;
+  manageDemos: boolean;
+  manageAssignments: boolean;
+  manageSublets: boolean;
+  manageNotices: boolean;
+  manageKpis: boolean;
+  manageUsers: boolean;
+  manageCorporateNotices: boolean;
+  multiDealership: boolean;
+}
+
+export interface StaffDealershipAccess {
+  id: string;
+  code: string;
+  name: string;
+  role: "technician" | "admin" | "manager";
+  permissions: StaffPermissions;
+}
+
+export interface StaffIdentity {
+  id: string;
+  email: string | null;
+  displayName: string;
+  globalRole: "user" | "corporate" | "system-admin";
+  dealerships: StaffDealershipAccess[];
+}
+
 interface StaffNote {
   id: string;
   kind: NoteKind;
@@ -223,17 +254,31 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
   };
 }
 
-function StaffNav({ section }: { section: "shop" | "demos" }) {
+function StaffNav({
+  section,
+  permissions,
+}: {
+  section: "shop" | "demos";
+  permissions: StaffPermissions;
+}) {
   return (
     <nav className="staff-app__nav" aria-label="Staff workspace">
-      <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=shop">
-        Shop Status
-      </a>
-      <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=demos">
-        Demo Management
-      </a>
-      <span className="staff-app__nav-link staff-app__nav-link--future">Notices · next</span>
-      <span className="staff-app__nav-link staff-app__nav-link--future">KPIs · next</span>
+      {permissions.shop && (
+        <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=shop">
+          Shop Status
+        </a>
+      )}
+      {permissions.manageDemos && (
+        <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=demos">
+          Demo Management
+        </a>
+      )}
+      {permissions.manageNotices
+        ? <span className="staff-app__nav-link staff-app__nav-link--future">Notices · next</span>
+        : null}
+      {permissions.manageKpis
+        ? <span className="staff-app__nav-link staff-app__nav-link--future">KPIs · next</span>
+        : null}
     </nav>
   );
 }
@@ -840,9 +885,34 @@ function DemoManagementPage({
   );
 }
 
-export function StaffPage() {
+export function StaffPage({
+  identity,
+  onSignOut,
+}: {
+  identity: StaffIdentity;
+  onSignOut: () => void;
+}) {
   const sectionParam = new URLSearchParams(window.location.search).get("section");
-  const section: "shop" | "demos" = sectionParam === "shop" ? "shop" : "demos";
+  const dealershipCode = (new URLSearchParams(window.location.search).get("dealership") || "ACE").toUpperCase();
+  const access = identity.dealerships.find((item) => item.code === dealershipCode) ?? identity.dealerships[0];
+  const permissions = access?.permissions ?? {
+    shop: false,
+    updatePdi: false,
+    updateWorkItems: false,
+    addNotesAndBlockers: false,
+    manageDemos: false,
+    manageAssignments: false,
+    manageSublets: false,
+    manageNotices: false,
+    manageKpis: false,
+    manageUsers: false,
+    manageCorporateNotices: false,
+    multiDealership: false,
+  };
+  const requestedSection: "shop" | "demos" = sectionParam === "shop" ? "shop" : "demos";
+  const section: "shop" | "demos" = requestedSection === "demos" && !permissions.manageDemos
+    ? "shop"
+    : requestedSection;
   const [demos, setDemos] = useState<StaffDemo[]>([]);
   const [dealershipName, setDealershipName] = useState("Calgary East");
   const [loading, setLoading] = useState(true);
@@ -892,12 +962,14 @@ export function StaffPage() {
             <small>{dealershipName}</small>
           </span>
         </a>
-        <StaffNav section={section} />
+        <StaffNav section={section} permissions={permissions} />
         <div className="staff-app__identity">
           <span className={source === "live" ? "staff-data-source staff-data-source--live" : "staff-data-source"}>
             {source === "live" ? "● LIVE DATA" : "● FALLBACK DATA"}
           </span>
-          <strong>Auth coming next</strong>
+          <span className="staff-user-name">{identity.displayName}</span>
+          <strong>{access?.role ?? identity.globalRole}</strong>
+          <button type="button" className="staff-signout" onClick={onSignOut}>Sign Out</button>
         </div>
       </header>
 
