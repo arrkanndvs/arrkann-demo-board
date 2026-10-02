@@ -3362,3 +3362,10 @@ button, input, select { font: inherit; }
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Derived workflow stage when PDI/detail/protection are complete but a required Sublet remains open. */
+.stage-chip--work-remains {
+  background: #ffd9a8;
+  color: #7f4b0e;
+}
