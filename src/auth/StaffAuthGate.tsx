@@ -41,12 +41,49 @@ function AuthPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
+  function cleanEmail() {
+    return email.trim().toLowerCase();
+  }
+
+  async function requestPasswordSetup() {
+    if (!authClient) return;
+
+    const targetEmail = cleanEmail();
+    if (!targetEmail.endsWith("@arrkannrv.com")) {
+      setMessage("Enter your ArrKann RV email address first.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage(null);
+    setInfoMessage(null);
+
+    try {
+      const redirectTo = `${window.location.origin}/?view=app&auth=reset`;
+      const result = await (authClient as any).requestPasswordReset({
+        email: targetEmail,
+        redirectTo,
+      });
+
+      if (result?.error) {
+        setMessage(result.error.message || "Unable to send the password setup email.");
+        return;
+      }
+
+      setInfoMessage("Password setup email sent. Check your ArrKann inbox and follow the link.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to send the password setup email.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!authClient) return;
 
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail.endsWith("@arrkannrv.com")) {
+    const targetEmail = cleanEmail();
+    if (!targetEmail.endsWith("@arrkannrv.com")) {
       setMessage("Use your ArrKann RV email address.");
       return;
     }
@@ -66,17 +103,21 @@ function AuthPage() {
     try {
       const result = mode === "create"
         ? await authClient.signUp.email({
-            email: cleanEmail,
+            email: targetEmail,
             password,
             name: name.trim(),
           })
         : await authClient.signIn.email({
-            email: cleanEmail,
+            email: targetEmail,
             password,
           });
 
       if (result?.error) {
-        setMessage(result.error.message || (mode === "create" ? "Account creation failed." : "Sign-in failed."));
+        if (mode === "create") {
+          setMessage("That email may already have a Demo Board account. Use “Set up / reset password” below.");
+        } else {
+          setMessage(result.error.message || "Sign-in failed.");
+        }
         return;
       }
 
@@ -86,38 +127,6 @@ function AuthPage() {
     } finally {
       setBusy(false);
     }
-  async function requestPasswordSetup() {
-    if (!authClient) return;
-    const targetEmail = email.trim();
-    if (!targetEmail) {
-      setMessage("Enter your ArrKann email address first.");
-      return;
-    }
-
-    setBusy(true);
-    setMessage(null);
-    setInfoMessage(null);
-
-    try {
-      const redirectTo = `${window.location.origin}/?view=app&auth=reset`;
-      const result = await authClient.requestPasswordReset({
-        email: targetEmail,
-        redirectTo,
-      });
-
-      if (result?.error) {
-        setMessage(result.error.message || "Unable to send the password setup email.");
-        return;
-      }
-
-      setInfoMessage("Password setup email sent. Check your ArrKann inbox and follow the link.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to send the password setup email.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   }
 
   return (
@@ -139,6 +148,7 @@ function AuthPage() {
             onClick={() => {
               setMode("signin");
               setMessage(null);
+              setInfoMessage(null);
             }}
           >
             Sign In
@@ -149,6 +159,7 @@ function AuthPage() {
             onClick={() => {
               setMode("create");
               setMessage(null);
+              setInfoMessage(null);
             }}
           >
             First-Time Setup
@@ -168,6 +179,7 @@ function AuthPage() {
               />
             </label>
           )}
+
           <label>
             <span>ArrKann Email</span>
             <input
@@ -179,6 +191,7 @@ function AuthPage() {
               required
             />
           </label>
+
           <label>
             <span>Password</span>
             <input
@@ -192,11 +205,21 @@ function AuthPage() {
           </label>
 
           {message && <div className="auth-message auth-message--error">{message}</div>}
+          {infoMessage && <div className="auth-message auth-message--success">{infoMessage}</div>}
 
           <button type="submit" disabled={busy}>
             {busy
-              ? (mode === "create" ? "Creating account…" : "Signing in…")
+              ? "Working…"
               : (mode === "create" ? "Create Account" : "Sign In")}
+          </button>
+
+          <button
+            type="button"
+            className="auth-secondary-button"
+            disabled={busy}
+            onClick={requestPasswordSetup}
+          >
+            Set up / reset password
           </button>
         </form>
 
@@ -319,8 +342,8 @@ function ResetPasswordPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setMessage("Password must be at least 8 characters.");
+    if (password.length < 10) {
+      setMessage("Password must be at least 10 characters.");
       return;
     }
 
@@ -333,7 +356,7 @@ function ResetPasswordPage() {
     setMessage(null);
 
     try {
-      const result = await authClient.resetPassword({
+      const result = await (authClient as any).resetPassword({
         newPassword: password,
         token,
       });
@@ -359,7 +382,9 @@ function ResetPasswordPage() {
           <span className="eyebrow">ArrKann RV</span>
           <h1>Password set</h1>
           <p>Your Demo Board password is ready.</p>
-          <button type="button" onClick={() => window.location.assign("/?view=app")}>Continue to Sign In</button>
+          <button type="button" onClick={() => window.location.assign("/?view=app")}>
+            Continue to Sign In
+          </button>
         </section>
       </main>
     );
@@ -381,10 +406,11 @@ function ResetPasswordPage() {
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              minLength={8}
+              minLength={10}
               required
             />
           </label>
+
           <label>
             <span>Confirm password</span>
             <input
@@ -392,7 +418,7 @@ function ResetPasswordPage() {
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              minLength={8}
+              minLength={10}
               required
             />
           </label>
