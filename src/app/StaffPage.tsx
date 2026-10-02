@@ -188,13 +188,13 @@ function derivedStage(demo: StaffDemo) {
   const subletComplete = !demo.sublet || demo.sublet.status === "complete";
 
   if (demo.pdi === "complete" && demo.detailStatus === "complete" && workComplete && subletComplete) return "COMPLETE";
+  if (demo.pdi === "complete" && demo.detailStatus === "complete" && !subletComplete) return "WORK REMAINS";
+  if (demo.detailStatus === "in-progress") return "IN DETAIL";
   if (demo.pdi === "in-progress") {
     return demo.pdiTech && demo.pdiTech !== "—"
       ? `PDI: ${demo.pdiTech.toUpperCase()}`
       : "IN PDI";
   }
-  if (demo.pdi === "complete" && demo.detailStatus === "in-progress") return "IN DETAIL";
-  if (demo.pdi === "complete" && demo.detailStatus === "complete" && !subletComplete) return "WORK REMAINS";
   if (demo.pdi === "complete") return "READY FOR DETAIL";
   if (demo.pdiTech && demo.pdiTech !== "—") return `NEXT: ${demo.pdiTech.toUpperCase()}`;
   return "UNSCHEDULED";
@@ -510,20 +510,18 @@ function ShopPage({
                 <button
                   type="button"
                   className={`shop-pdi-button shop-pdi-button--${demo.detailStatus}`}
-                  disabled={demo.pdi !== "complete" || demo.detailStatus !== "not-started"}
+                  disabled={demo.detailStatus !== "not-started"}
                   onClick={() => {
-                    if (demo.pdi === "complete" && demo.detailStatus === "not-started") {
+                    if (demo.detailStatus === "not-started") {
                       void onDetailChange(demo.id, "in-progress");
                     }
                   }}
                 >
-                  {demo.pdi !== "complete"
-                    ? "Waiting for PDI"
-                    : demo.detailStatus === "not-started"
-                      ? "Mark In Detail"
-                      : demo.detailStatus === "in-progress"
-                        ? "In Detail"
-                        : "Complete"}
+                  {demo.detailStatus === "not-started"
+                    ? "Mark In Detail"
+                    : demo.detailStatus === "in-progress"
+                      ? "In Detail"
+                      : "Complete"}
                 </button>
               </div>
 
