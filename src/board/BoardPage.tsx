@@ -76,9 +76,7 @@ function formatTime(date: Date) {
 }
 
 function formatSubletDate(date: Date) {
-  const day = date.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase();
-  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
-  return `${day} · ${time}`;
+  return date.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase();
 }
 
 function formatDay(date: Date) {
