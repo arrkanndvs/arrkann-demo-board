@@ -8,6 +8,7 @@ export type DemoWorkItemStatus = "not-started" | "complete";
 export type DemoNoteType = "note" | "blocker";
 
 export interface SubletWork {
+  id?: string;
   type: string;
   status: SubletStatus;
   scheduledAt?: Date;
