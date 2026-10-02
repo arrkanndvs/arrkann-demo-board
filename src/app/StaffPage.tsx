@@ -294,22 +294,13 @@ function StaffNav({
 
 function WorkChecklist({
   demo,
-  updateDemo,
+  onWorkItemChange,
 }: {
   demo: StaffDemo;
-  updateDemo: (id: string, updater: (demo: StaffDemo) => StaffDemo) => void;
+  onWorkItemChange: (demoId: string, catalogId: string, complete: boolean) => Promise<void>;
 }) {
   const detailItems = demo.workItems.filter((item) => item.category === "detail");
   const protectionItems = demo.workItems.filter((item) => item.category === "protection");
-
-  function toggleWork(catalogId: string) {
-    updateDemo(demo.id, (current) => ({
-      ...current,
-      workItems: current.workItems.map((item) =>
-        item.catalogId === catalogId ? { ...item, complete: !item.complete } : item
-      ),
-    }));
-  }
 
   return (
     <div className="shop-work">
@@ -324,7 +315,7 @@ function WorkChecklist({
               type="button"
               className={item.complete ? "shop-work-item shop-work-item--complete" : "shop-work-item"}
               key={item.catalogId}
-              onClick={() => toggleWork(item.catalogId)}
+              onClick={() => void onWorkItemChange(demo.id, item.catalogId, !item.complete)}
             >
               <i aria-hidden="true">{item.complete ? "✓" : ""}</i>
               <span>{item.name}</span>
@@ -344,7 +335,7 @@ function WorkChecklist({
               type="button"
               className={item.complete ? "shop-work-item shop-work-item--complete" : "shop-work-item"}
               key={item.catalogId}
-              onClick={() => toggleWork(item.catalogId)}
+              onClick={() => void onWorkItemChange(demo.id, item.catalogId, !item.complete)}
             >
               <i aria-hidden="true">{item.complete ? "✓" : ""}</i>
               <span>{item.name}</span>
