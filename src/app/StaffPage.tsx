@@ -370,6 +370,8 @@ function ShopPage({
   const [noteDemoId, setNoteDemoId] = useState<string | null>(null);
   const [noteKind, setNoteKind] = useState<NoteKind>("note");
   const [noteBody, setNoteBody] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
 
   const now = new Date();
@@ -570,13 +572,15 @@ function ShopPage({
 function DemoManagementPage({
   demos,
   dealershipName,
-  setDemos,
+  dealershipCode,
   workCatalog,
+  reloadDemos,
 }: {
   demos: StaffDemo[];
   dealershipName: string;
-  setDemos: Dispatch<SetStateAction<StaffDemo[]>>;
+  dealershipCode: string;
   workCatalog: DisplayWorkCatalogItem[];
+  reloadDemos: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<DemoDraft | null>(null);
   const [search, setSearch] = useState("");
@@ -646,67 +650,80 @@ function DemoManagementPage({
     setNoteKind("note");
   }
 
-  function saveDraft(event: FormEvent) {
+  async function saveDraft(event: FormEvent) {
     event.preventDefault();
-    if (!draft) return;
+    if (!draft || saving) return;
 
     const scheduledAt = new Date(draft.scheduledLocal);
-    const existing = draft.id ? demos.find((demo) => demo.id === draft.id) : undefined;
-    const detailItems = draft.workItems.filter((item) => item.category === "detail");
-    const protectionItems = draft.workItems.filter((item) => item.category === "protection");
-    const detailComplete = detailItems.every((item) => item.complete);
-    const protectionComplete = protectionItems.every((item) => item.complete);
+    if (Number.isNaN(scheduledAt.getTime())) {
+      setSaveError("Enter a valid Demo date and time.");
+      return;
+    }
 
-    const next: StaffDemo = {
-      id: draft.id ?? `preview-${Date.now()}`,
-      scheduledAt,
-      customer: draft.customer || "New Customer",
-      unit: draft.unit || "Unit not entered",
-      stockNumber: draft.stockNumber || "TBD",
-      vinLast6: draft.vinLast6.toUpperCase().slice(-6).padStart(6, "0"),
+    const existing = draft.id ? demos.find((demo) => demo.id === draft.id) : undefined;
+    const protectionCatalogIds = draft.workItems
+      .filter((item) => item.category === "protection")
+      .map((item) => item.catalogId);
+    const notesToAdd = draft.notes
+      .filter((note) => note.id.includes("-preview-"))
+      .map((note) => ({ type: note.kind, body: note.body }));
+
+    const payload = {
+      dealershipCode,
+      scheduledAt: scheduledAt.toISOString(),
+      customer: draft.customer.trim(),
+      unit: draft.unit.trim(),
+      stockNumber: draft.stockNumber.trim(),
+      vinLast6: draft.vinLast6.trim().toUpperCase(),
       demoTech: draft.demoTech,
       pdiTech: draft.pdiTech,
-      pdi: draft.pdi,
-      workItems: draft.workItems.map((item) => ({ ...item })),
-      // Legacy aggregate fields are kept only so the current display type remains compatible.
-      service: existing?.service ?? "not-started",
-      detail: detailComplete ? "complete" : detailItems.some((item) => item.complete) ? "in-progress" : "not-started",
-      protection: protectionItems.length === 0 ? "na" : protectionComplete ? "complete" : "not-started",
-      stage: existing?.stage ?? "unscheduled",
-      blocker: existing?.blocker,
-      notes: draft.notes.map((note) => ({ ...note })),
+      pdiStatus: draft.pdi,
+      protectionCatalogIds,
       sublet: draft.subletType.trim()
         ? {
+            id: existing?.sublet?.id,
             type: draft.subletType.trim(),
             status: draft.subletStatus,
-            scheduledAt: existing?.sublet?.scheduledAt,
           }
-        : undefined,
+        : null,
+      notesToAdd,
     };
 
-    setDemos((current) => {
-      const without = current.filter((demo) => demo.id !== next.id);
-      return [...without, next].sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
-    });
-    setDraft(null);
-    setNoteBody("");
-    setNoteKind("note");
+    setSaving(true);
+    setSaveError(null);
+
+    try {
+      if (draft.id) {
+        await updateDemoRecord(draft.id, payload);
+      } else {
+        await createDemo(payload);
+      }
+
+      await reloadDemos();
+      setDraft(null);
+      setNoteBody("");
+      setNoteKind("note");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Unable to save this Demo.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <>
       <div className="staff-app__title-row">
         <div>
-          <span className="eyebrow">{dealershipName} · Admin / Manager Preview</span>
+          <span className="eyebrow">{dealershipName} · Admin / Manager</span>
           <h1>Demo Management</h1>
           <p>Admins and Managers control Demo information, scheduling, assignments, work requirements and operational notes.</p>
         </div>
         <button className="staff-primary-button" type="button" onClick={() => setDraft(emptyDraft(detailCatalog))}>+ Add Demo</button>
       </div>
 
-      <div className="staff-preview-banner">
-        <strong>WORKFLOW PREVIEW</strong>
-        <span>Live Demo data is loaded from Neon, but edits and newly added jobs stay in this browser only for now.</span>
+      <div className="staff-preview-banner staff-preview-banner--live">
+        <strong>LIVE WORKFLOW</strong>
+        <span>Demo changes save directly to Neon and flow to the TV board automatically.</span>
       </div>
 
       <section className="admin-workspace">
@@ -888,9 +905,12 @@ function DemoManagementPage({
                 </div>
               </div>
 
+              {saveError && <div className="auth-message auth-message--error admin-save-error">{saveError}</div>}
               <footer className="admin-editor__footer">
                 <button type="button" onClick={() => setDraft(null)}>Cancel</button>
-                <button type="submit" className="staff-primary-button">Save Preview Changes</button>
+                <button type="submit" className="staff-primary-button" disabled={saving}>
+                  {saving ? "Saving…" : "Save Changes"}
+                </button>
               </footer>
             </form>
           )}
