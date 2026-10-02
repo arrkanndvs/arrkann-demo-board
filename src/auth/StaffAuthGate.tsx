@@ -32,29 +32,55 @@ async function loadStaffIdentity(): Promise<StaffIdentity> {
   return payload as StaffIdentity;
 }
 
-function SignInPage() {
+function AuthPage() {
+  const [mode, setMode] = useState<"signin" | "create">("signin");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function signIn(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (!authClient) return;
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail.endsWith("@arrkannrv.com")) {
+      setMessage("Use your ArrKann RV email address.");
+      return;
+    }
+    if (password.length < 10) {
+      setMessage("Use a password with at least 10 characters.");
+      return;
+    }
+    if (mode === "create" && !name.trim()) {
+      setMessage("Enter your name.");
+      return;
+    }
 
     setBusy(true);
     setMessage(null);
 
     try {
-      const result = await authClient.signIn.email({ email: email.trim(), password });
+      const result = mode === "create"
+        ? await authClient.signUp.email({
+            email: cleanEmail,
+            password,
+            name: name.trim(),
+          })
+        : await authClient.signIn.email({
+            email: cleanEmail,
+            password,
+          });
+
       if (result?.error) {
-        setMessage(result.error.message || "Sign-in failed.");
+        setMessage(result.error.message || (mode === "create" ? "Account creation failed." : "Sign-in failed."));
         return;
       }
 
       window.location.reload();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Sign-in failed.");
+      setMessage(error instanceof Error ? error.message : "Authentication failed.");
     } finally {
       setBusy(false);
     }
@@ -66,16 +92,56 @@ function SignInPage() {
         <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
         <span className="eyebrow">ArrKann RV</span>
         <h1>Demo Tracking</h1>
-        <p>Sign in with your Demo Board account.</p>
+        <p>
+          {mode === "signin"
+            ? "Sign in with your Demo Board account."
+            : "Create your Demo Board account using your ArrKann RV email."}
+        </p>
 
-        <form onSubmit={signIn}>
+        <div className="auth-mode">
+          <button
+            type="button"
+            className={mode === "signin" ? "is-active" : ""}
+            onClick={() => {
+              setMode("signin");
+              setMessage(null);
+            }}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            className={mode === "create" ? "is-active" : ""}
+            onClick={() => {
+              setMode("create");
+              setMessage(null);
+            }}
+          >
+            First-Time Setup
+          </button>
+        </div>
+
+        <form onSubmit={submit}>
+          {mode === "create" && (
+            <label>
+              <span>Name</span>
+              <input
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+              />
+            </label>
+          )}
           <label>
-            <span>Email</span>
+            <span>ArrKann Email</span>
             <input
               type="email"
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              placeholder="name@arrkannrv.com"
               required
             />
           </label>
@@ -83,9 +149,10 @@ function SignInPage() {
             <span>Password</span>
             <input
               type="password"
-              autoComplete="current-password"
+              autoComplete={mode === "create" ? "new-password" : "current-password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
+              minLength={10}
               required
             />
           </label>
@@ -93,12 +160,14 @@ function SignInPage() {
           {message && <div className="auth-message auth-message--error">{message}</div>}
 
           <button type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Sign In"}
+            {busy
+              ? (mode === "create" ? "Creating account…" : "Signing in…")
+              : (mode === "create" ? "Create Account" : "Sign In")}
           </button>
         </form>
 
         <small>
-          Access must be granted by an ArrKann Demo Board Manager or Corporate administrator.
+          Creating an account does not grant access by itself. Your email must already be approved by a Demo Board Manager or Corporate administrator.
         </small>
       </section>
     </main>
@@ -193,7 +262,7 @@ function ConfiguredAuthGate() {
     );
   }
 
-  if (sessionState === "signed-out") return <SignInPage />;
+  if (sessionState === "signed-out") return <AuthPage />;
   return <AuthorizedStaffApp />;
 }
 
