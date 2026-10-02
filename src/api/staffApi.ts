@@ -202,10 +202,22 @@ export interface SaveNoticePayload {
 }
 
 export async function loadStaffNotices(dealershipCode: string) {
-  return staffRequest<StaffNoticesResponse>(
+  const data = await staffRequest<StaffNoticesResponse>(
     `/api/staff/notices?dealership=${encodeURIComponent(dealershipCode)}`,
     { method: "GET" },
   );
+
+  return {
+    ...data,
+    notices: data.notices.map((notice) => ({
+      ...notice,
+      imageUrl: notice.imageUrl
+        ? notice.imageUrl.startsWith("http")
+          ? notice.imageUrl
+          : `${apiBaseUrl()}${notice.imageUrl}`
+        : undefined,
+    })),
+  };
 }
 
 export async function createNotice(payload: SaveNoticePayload) {
