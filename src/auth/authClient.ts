@@ -15,6 +15,10 @@ export async function getAuthJwtToken() {
   return internalAuth ? internalAuth.getJWTToken() : null;
 }
 
+export async function getStaffJwt() {
+  return getAuthJwtToken();
+}
+
 export function configuredAuthUrl() {
   return authUrl ?? null;
 }
