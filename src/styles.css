@@ -3695,3 +3695,27 @@ button, input, select { font: inherit; }
     grid-column: 1 / -1;
   }
 }
+
+
+/* Explicit Detail claim state */
+.shop-job__detail-claim {
+  background: #f5f3fb;
+}
+
+.shop-job__detail-claim .shop-pdi-button--in-progress {
+  background: #e7ddf6;
+  border-color: #c6b2e6;
+  color: #553d82;
+}
+
+.shop-job__detail-claim .shop-pdi-button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.shop-job__detail-claim .shop-pdi-button--not-started:not(:disabled) {
+  background: #d2e8f8;
+  border-color: #a9cce5;
+  color: #174f74;
+  cursor: pointer;
+}
