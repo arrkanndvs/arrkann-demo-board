@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 import { mockDemos } from "../data/mockDemos";
 import { mockNoticeItems } from "../data/mockNotices";
@@ -9,6 +9,8 @@ const PORTRAIT_DEMOS_PER_PAGE = 24;
 const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
 const NOTICE_DURATION_MS = 12000;
+const MIN_NOTICE_TITLE_FONT_SIZE = 30;
+const MIN_NOTICE_BODY_FONT_SIZE = 18;
 
 type DemoGroup = {
   key: string;
@@ -190,10 +192,89 @@ function NoticeSlide({
 }) {
   const imageLayout = item.imageUrl ? (item.imageLayout ?? "image-text") : "text";
   const imageFit = item.imageFit ?? "contain";
+  const pageRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const richTextRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const content = contentRef.current;
+    const title = titleRef.current;
+    const richText = richTextRef.current;
+
+    if (!page || !content || !title || !richText) return;
+
+    let animationFrame = 0;
+
+    const fitTypography = () => {
+      window.cancelAnimationFrame(animationFrame);
+      animationFrame = window.requestAnimationFrame(() => {
+        content.style.removeProperty("--notice-title-font-size");
+        content.style.removeProperty("--notice-body-font-size");
+
+        const preferredTitleSize = Number.parseFloat(window.getComputedStyle(title).fontSize);
+        const preferredBodySize = Number.parseFloat(window.getComputedStyle(richText).fontSize);
+
+        const applyScale = (scale: number) => {
+          const titleSize = Math.max(MIN_NOTICE_TITLE_FONT_SIZE, preferredTitleSize * scale);
+          const bodySize = Math.max(MIN_NOTICE_BODY_FONT_SIZE, preferredBodySize * scale);
+
+          content.style.setProperty("--notice-title-font-size", `${titleSize}px`);
+          content.style.setProperty("--notice-body-font-size", `${bodySize}px`);
+        };
+
+        const fits = () => (
+          content.scrollHeight <= content.clientHeight + 1
+          && content.scrollWidth <= content.clientWidth + 1
+        );
+
+        applyScale(1);
+        if (fits()) return;
+
+        let smallest = 0;
+        let largest = 1;
+        let bestFit = 0;
+
+        applyScale(smallest);
+        if (!fits()) return;
+
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          const candidate = (smallest + largest) / 2;
+          applyScale(candidate);
+
+          if (fits()) {
+            bestFit = candidate;
+            smallest = candidate;
+          } else {
+            largest = candidate;
+          }
+        }
+
+        applyScale(bestFit);
+      });
+    };
+
+    const resizeObserver = new ResizeObserver(fitTypography);
+    resizeObserver.observe(page);
+    resizeObserver.observe(content);
+    window.addEventListener("resize", fitTypography);
+    window.addEventListener("orientationchange", fitTypography);
+
+    void document.fonts?.ready.then(fitTypography);
+    fitTypography();
+
+    return () => {
+      window.cancelAnimationFrame(animationFrame);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", fitTypography);
+      window.removeEventListener("orientationchange", fitTypography);
+    };
+  }, [imageLayout, item.id, item.richTextHtml, item.title]);
 
   return (
-    <section className={`notice-page notice-page--${imageLayout}`}>
-      <div className="notice-page__content">
+    <section ref={pageRef} className={`notice-page notice-page--${imageLayout}`}>
+      <div ref={contentRef} className="notice-page__content">
         {item.imageUrl && imageLayout !== "text" && (
           <div className="notice-page__image-wrap">
             <img
@@ -208,8 +289,9 @@ function NoticeSlide({
         {imageLayout !== "image-only" && (
           <div className="notice-page__copy">
             <span className="notice-page__eyebrow">{item.label ?? "Team Notice"}</span>
-            <h2>{item.title}</h2>
+            <h2 ref={titleRef}>{item.title}</h2>
             <div
+              ref={richTextRef}
               className="notice-page__rich-text"
               dangerouslySetInnerHTML={{ __html: sanitizeNoticeHtml(item.richTextHtml) }}
             />
