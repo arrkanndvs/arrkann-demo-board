@@ -579,8 +579,27 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/staff/me") {
+    let payload;
+
     try {
-      const payload = await verifyStaffToken(req);
+      payload = await verifyStaffToken(req);
+    } catch (error) {
+      if (error?.code === "AUTH_REQUIRED") {
+        sendJson(res, 401, { error: "Authentication required", code: error.code });
+        return;
+      }
+      if (error?.code === "AUTH_NOT_CONFIGURED") {
+        console.error("Staff auth is not configured", error);
+        sendJson(res, 503, { error: "Staff authentication is not configured", code: error.code });
+        return;
+      }
+
+      console.error("Staff token verification failed", error);
+      sendJson(res, 401, { error: "Invalid or expired authentication", code: "INVALID_AUTH" });
+      return;
+    }
+
+    try {
       const identity = await loadStaffIdentity(payload);
 
       if (!identity) {
@@ -593,18 +612,17 @@ const server = http.createServer(async (req, res) => {
 
       sendJson(res, 200, identity);
     } catch (error) {
-      if (error?.code === "AUTH_REQUIRED") {
-        sendJson(res, 401, { error: "Authentication required", code: error.code });
-        return;
-      }
-      if (error?.code === "AUTH_NOT_CONFIGURED" || error?.code === "STAFF_DATABASE_NOT_CONFIGURED") {
-        console.error("Staff auth is not configured", error);
-        sendJson(res, 503, { error: "Staff authentication is not configured", code: error.code });
+      if (error?.code === "STAFF_DATABASE_NOT_CONFIGURED") {
+        console.error("Staff database is not configured", error);
+        sendJson(res, 503, { error: "Staff database is not configured", code: error.code });
         return;
       }
 
-      console.error("Staff identity request failed", error);
-      sendJson(res, 401, { error: "Invalid or expired authentication", code: "INVALID_AUTH" });
+      console.error("Staff identity database lookup failed", error);
+      sendJson(res, 503, {
+        error: "Staff access data is temporarily unavailable",
+        code: "STAFF_DATABASE_UNAVAILABLE",
+      });
     }
     return;
   }
