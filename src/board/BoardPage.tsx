@@ -1,4 +1,5 @@
 import { startVisiblePolling } from "../api/visiblePolling";
+import { BOARD_POLL_INTERVAL_MS, isDisplayPollingTime } from "../api/displayPolling";
 import { subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
@@ -426,12 +427,12 @@ export function BoardPage() {
       }
     };
 
-    const stopPolling = startVisiblePolling(refresh, 15_000);
+    const stopPolling = startVisiblePolling(refresh, BOARD_POLL_INTERVAL_MS, isDisplayPollingTime);
     const unsubscribe = subscribeDemoArchived((id) => {
       setDisplayData((current) => current
         ? { ...current, demos: current.demos.filter((demo) => demo.id !== id) }
         : current);
-      void refresh();
+      if (isDisplayPollingTime()) void refresh();
     });
 
     return () => {
