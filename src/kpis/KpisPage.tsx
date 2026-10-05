@@ -1,5 +1,3 @@
-import { startVisiblePolling } from "../api/visiblePolling";
-import { isDisplayPollingTime } from "../api/displayPolling";
 import { useEffect, useMemo, useState } from "react";
 import { formatPeriodDate, loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 
@@ -84,7 +82,6 @@ export function KpisPage() {
     let mounted = true;
 
     const refresh = async () => {
-      if (document.visibilityState === "hidden") return;
       try {
         const data = await loadDisplayBootstrap();
         if (mounted) setDisplayData(data);
@@ -93,11 +90,11 @@ export function KpisPage() {
       }
     };
 
-    const stopPolling = startVisiblePolling(refresh, 60_000, isDisplayPollingTime);
+    // Fetch once per visit; reopening or reloading the screen gets a new snapshot.
+    void refresh();
 
     return () => {
       mounted = false;
-      stopPolling();
     };
   }, []);
 

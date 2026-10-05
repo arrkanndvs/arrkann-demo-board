@@ -23,7 +23,9 @@ Returns:
 - latest KPI period for that dealership
 - active dealership/selected/corporate Notices visible to that dealership
 
-The API refreshes on the TV every 60 seconds.
+The Board refreshes every 20 seconds during its scheduled polling hours.
+The KPI display loads once when accessed and does not poll while left open.
+See display-caching.md for cache behavior and the overnight/Sunday pause.
 
 ## Database role
 
