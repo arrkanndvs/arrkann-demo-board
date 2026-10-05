@@ -4,9 +4,11 @@ The API shares a 60-second bootstrap cache per dealership. Simultaneous requests
 share one database read. Successful staff writes invalidate it, so active TV
 boards refresh every 20 seconds after a status change or deletion.
 Scheduled notice/date changes appear within roughly 80 seconds during polling
-hours. KPI screens retain their 60-second refresh.
+hours. KPI screens load one snapshot when opened, with no recurring polling or
+visibility-triggered refresh. Reopening or reloading the KPI screen loads again,
+including after hours or on Sunday. The API's shared cache still applies.
 
-Board and KPI automatic polling runs from 6 a.m. (inclusive) to 8 p.m.
+Board automatic polling runs from 6 a.m. (inclusive) to 8 p.m.
 (exclusive), Monday through Saturday, in America/Edmonton time. Sundays pause
 automatic polling all day. This follows Calgary's daylight saving time
 independently of the TV computer's timezone. The current screen and notice
@@ -17,8 +19,7 @@ remove the row immediately but skip the extra database refresh outside polling
 hours. Staff pages remain available after hours.
 
 Polling resumes on the first timer tick after 6 a.m. Monday through Saturday
-(within 20 seconds on Board or 60 seconds on KPIs when the browser is awake).
-Hidden tabs also stop polling
+(within 20 seconds when the browser is awake). Hidden Board tabs also stop polling
 and refresh when visible again during polling hours. Requests from the polling
 timer cannot overlap; a request already running at 8 p.m. may finish.
 
