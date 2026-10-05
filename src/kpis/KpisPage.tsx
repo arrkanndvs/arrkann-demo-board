@@ -1,3 +1,4 @@
+import { startVisiblePolling } from "../api/visiblePolling";
 import { useEffect, useMemo, useState } from "react";
 import { formatPeriodDate, loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 
@@ -82,6 +83,7 @@ export function KpisPage() {
     let mounted = true;
 
     const refresh = async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const data = await loadDisplayBootstrap();
         if (mounted) setDisplayData(data);
@@ -90,12 +92,11 @@ export function KpisPage() {
       }
     };
 
-    void refresh();
-    const timer = window.setInterval(refresh, 60_000);
+    const stopPolling = startVisiblePolling(refresh, 60_000);
 
     return () => {
       mounted = false;
-      window.clearInterval(timer);
+      stopPolling();
     };
   }, []);
 

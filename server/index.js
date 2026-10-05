@@ -1,4 +1,7 @@
 import http from "node:http";
+import { invalidateDisplayOnWrite } from "./displayInvalidation.js";
+import { createReadCache } from "./readCache.js";
+import { noticeImageUrl, prepareNoticeImage, sendNoticeImage } from "./noticeImageResponse.js";
 import { detailProgress, deriveStage } from "../shared/demoWorkflow.js";
 import { syncDetailStatusFromWork } from "./detailWorkflow.js";
 import { permissionsForRole, requireDealershipPermission } from "./permissions.js";
@@ -45,6 +48,15 @@ const staffPool = STAFF_DATABASE_URL
 const authJwks = NEON_AUTH_JWKS_URL
   ? createRemoteJWKSet(new URL(NEON_AUTH_JWKS_URL))
   : null;
+
+const bootstrapCache = createReadCache({
+  ttlMs: 60_000, maxBytes: 2 * 1024 * 1024,
+  sizeOf: value => Buffer.byteLength(JSON.stringify(value)),
+});
+const noticeImageCache = createReadCache({
+  ttlMs: 24 * 60 * 60 * 1000, maxBytes: 64 * 1024 * 1024,
+  sizeOf: value => value?.bytes.length ?? 1,
+});
 
 const allowedNoticeTags = [
   "p", "br", "strong", "b", "em", "i", "u", "ul", "ol", "li", "blockquote",
@@ -369,7 +381,8 @@ async function loadBootstrap(dealershipCode) {
       `SELECT n.*,
               EXISTS (
                 SELECT 1 FROM notice_images ni WHERE ni.notice_id = n.id
-              ) AS has_image
+              ) AS has_image,
+              (SELECT ni.updated_at FROM notice_images ni WHERE ni.notice_id = n.id) AS image_version
        FROM notices n
        WHERE n.is_active = true
          AND n.archived_at IS NULL
@@ -472,7 +485,7 @@ async function loadBootstrap(dealershipCode) {
       audienceScope: row.audience_scope,
       imageLayout: row.image_layout || "text",
       imageFit: row.image_fit || "contain",
-      imageUrl: row.has_image ? `/api/display/notices/${row.id}/image` : undefined,
+      imageUrl: row.has_image ? noticeImageUrl(row.id, row.image_version) : undefined,
     }));
 
     const kpiRow = kpiResult.rows[0];
@@ -1102,6 +1115,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  invalidateDisplayOnWrite(req, res, bootstrapCache, noticeImageCache);
 
   if (req.method === "GET" && url.pathname === "/health") {
     if (!pool) {
@@ -1614,6 +1628,7 @@ const server = http.createServer(async (req, res) => {
            EXISTS (
              SELECT 1 FROM notice_images ni WHERE ni.notice_id = n.id
            ) AS has_image,
+           (SELECT ni.updated_at FROM notice_images ni WHERE ni.notice_id = n.id) AS image_version,
            n.created_at,
            n.updated_at,
            COALESCE(
@@ -1662,7 +1677,7 @@ const server = http.createServer(async (req, res) => {
           imageLayout: row.image_layout || "text",
           imageFit: row.image_fit || "contain",
           hasImage: Boolean(row.has_image),
-          imageUrl: row.has_image ? `/api/display/notices/${row.id}/image` : undefined,
+          imageUrl: row.has_image ? noticeImageUrl(row.id, row.image_version) : undefined,
           canEdit: canManageCorporateNotices(identity)
             || (row.audience_scope === "dealership" && row.dealership_id === access.id),
           createdAt: row.created_at,
@@ -1776,7 +1791,7 @@ const server = http.createServer(async (req, res) => {
       if (current.rowCount === 0) throw httpError(404, "Notice not found", "NOTICE_NOT_FOUND");
       requireExistingNoticePermission(identity, current.rows[0]);
 
-      await client.query(
+      const savedImage = await client.query(
         `INSERT INTO notice_images
            (notice_id, mime_type, file_name, image_bytes, size_bytes, created_by, updated_by)
          VALUES ($1,$2,$3,$4,$5,$6,$6)
@@ -1786,7 +1801,8 @@ const server = http.createServer(async (req, res) => {
              image_bytes = EXCLUDED.image_bytes,
              size_bytes = EXCLUDED.size_bytes,
              updated_at = now(),
-             updated_by = EXCLUDED.updated_by`,
+             updated_by = EXCLUDED.updated_by
+         RETURNING updated_at`,
         [current.rows[0].id, contentType, fileName || null, imageBytes, imageBytes.length, identity.id],
       );
 
@@ -1802,7 +1818,7 @@ const server = http.createServer(async (req, res) => {
       await client.query("COMMIT");
       sendJson(res, 200, {
         ok: true,
-        imageUrl: `/api/display/notices/${current.rows[0].id}/image`,
+        imageUrl: noticeImageUrl(current.rows[0].id, savedImage.rows[0].updated_at),
       });
     } catch (error) {
       if (client) {
@@ -1975,25 +1991,22 @@ const server = http.createServer(async (req, res) => {
   const displayNoticeImageMatch = /^\/api\/display\/notices\/([^/]+)\/image$/.exec(url.pathname);
   if (req.method === "GET" && displayNoticeImageMatch) {
     try {
-      const result = await pool.query(
-        `SELECT ni.mime_type, ni.image_bytes
-         FROM notice_images ni
-         JOIN notices n ON n.id = ni.notice_id
-         WHERE ni.notice_id = $1
-           AND n.archived_at IS NULL`,
-        [displayNoticeImageMatch[1]],
-      );
-      if (result.rowCount === 0) {
+      const image = await noticeImageCache.get(displayNoticeImageMatch[1], async () => {
+        const result = await pool.query(
+          `SELECT ni.mime_type, ni.image_bytes, ni.updated_at
+           FROM notice_images ni
+           JOIN notices n ON n.id = ni.notice_id
+           WHERE ni.notice_id = $1
+             AND n.archived_at IS NULL`,
+          [displayNoticeImageMatch[1]],
+        );
+        return prepareNoticeImage(result.rows[0]);
+      });
+      if (!image) {
         sendJson(res, 404, { error: "Notice image not found" });
         return;
       }
-
-      res.statusCode = 200;
-      res.setHeader("Content-Type", result.rows[0].mime_type);
-      res.setHeader("Content-Length", result.rows[0].image_bytes.length);
-      res.setHeader("Cache-Control", "public, max-age=30");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      res.end(result.rows[0].image_bytes);
+      sendNoticeImage(req, res, image, url.searchParams.get("v"));
     } catch (error) {
       console.error("Notice image request failed", error);
       sendJson(res, 500, { error: "Unable to load Notice image" });
@@ -2233,7 +2246,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     try {
-      const bootstrap = await loadBootstrap(dealershipCode);
+      const bootstrap = await bootstrapCache.get(dealershipCode, () => loadBootstrap(dealershipCode));
       if (!bootstrap) {
         sendJson(res, 404, { error: "Dealership not found" });
         return;

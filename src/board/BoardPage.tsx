@@ -1,3 +1,4 @@
+import { startVisiblePolling } from "../api/visiblePolling";
 import { subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
@@ -416,6 +417,7 @@ export function BoardPage() {
     let mounted = true;
 
     const refresh = async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const data = await loadDisplayBootstrap();
         if (mounted) setDisplayData({ ...data, demos: excludeArchivedDemos(data.demos) });
@@ -424,8 +426,7 @@ export function BoardPage() {
       }
     };
 
-    void refresh();
-    const timer = window.setInterval(refresh, 15_000);
+    const stopPolling = startVisiblePolling(refresh, 15_000);
     const unsubscribe = subscribeDemoArchived((id) => {
       setDisplayData((current) => current
         ? { ...current, demos: current.demos.filter((demo) => demo.id !== id) }
@@ -435,7 +436,7 @@ export function BoardPage() {
 
     return () => {
       mounted = false;
-      window.clearInterval(timer);
+      stopPolling();
       unsubscribe();
     };
   }, []);
