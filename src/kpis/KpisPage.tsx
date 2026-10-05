@@ -1,4 +1,5 @@
 import { startVisiblePolling } from "../api/visiblePolling";
+import { isDisplayPollingTime } from "../api/displayPolling";
 import { useEffect, useMemo, useState } from "react";
 import { formatPeriodDate, loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
 
@@ -92,7 +93,7 @@ export function KpisPage() {
       }
     };
 
-    const stopPolling = startVisiblePolling(refresh, 60_000);
+    const stopPolling = startVisiblePolling(refresh, 60_000, isDisplayPollingTime);
 
     return () => {
       mounted = false;

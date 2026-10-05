@@ -2,10 +2,28 @@
 
 The API shares a 60-second bootstrap cache per dealership. Simultaneous requests
 share one database read. Successful staff writes invalidate it, so active TV
-boards retain their normal 15-second refresh after a status change or deletion.
-Scheduled notice/date changes appear within roughly 75 seconds. KPI screens
-retain their 60-second refresh. Hidden board/KPI tabs stop polling and refresh
-when visible again. Requests from the polling timer cannot overlap.
+boards refresh every 20 seconds after a status change or deletion.
+Scheduled notice/date changes appear within roughly 80 seconds during polling
+hours. KPI screens retain their 60-second refresh.
+
+Board and KPI automatic polling runs from 6 a.m. (inclusive) to 8 p.m.
+(exclusive), every day, in America/Edmonton time. This follows Calgary's daylight
+saving time independently of the TV computer's timezone. The current screen and
+notice rotation stay visible overnight. Opening a visible page loads it once,
+including after hours; recurring polling and visibility-triggered refreshes then
+pause. Same-origin archive events still remove the row immediately but skip the
+extra database refresh overnight. Staff pages remain available after hours.
+
+Polling resumes on the first timer tick after 6 a.m. (within 20 seconds on Board
+or 60 seconds on KPIs when the browser is awake). Hidden tabs also stop polling
+and refresh when visible again during polling hours. Requests from the polling
+timer cannot overlap; a request already running at 8 p.m. may finish.
+
+At a fixed 0.25 CU, 14 hours daily in a 31-day month is about 108.5 CU-hours,
+before idle timeout, staff activity, and restarts. This schedule reduces compute
+use but does not guarantee staying within a 100 CU-hour allowance. Changing the
+browser from 15 to 20 seconds reduces API requests by 25%; the shared 60-second
+database cache still limits database reads separately.
 
 Notice images have a separate 24-hour in-memory cache capped at 64 MB and 128
 entries. Bootstrap data is capped at 2 MB and 128 entries. Both use LRU eviction

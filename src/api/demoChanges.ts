@@ -7,7 +7,7 @@ export function excludeArchivedDemos<T extends { id: string }>(demos: T[]) {
   return demos.filter((demo) => !archivedIds.has(demo.id));
 }
 
-// Same-origin tabs update immediately; other displays retain their 15s polling.
+// Same-origin tabs remove the row immediately; other displays use scheduled polling.
 export function announceDemoArchived(id: string) {
   archivedIds.add(id);
   window.dispatchEvent(new CustomEvent(localEvent, { detail: id }));
