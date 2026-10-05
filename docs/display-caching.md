@@ -5,7 +5,7 @@ share one database read. Successful staff writes invalidate it, so active TV
 boards refresh every 20 seconds after a status change or deletion.
 Scheduled notice/date changes appear within roughly 80 seconds during polling
 hours. KPI screens load one snapshot when opened, with no recurring polling or
-visibility-triggered refresh. Reopening or reloading the KPI screen loads again,
+visibility-triggered refresh. Every KPI button click, reopening, or reloading the screen loads again,
 including after hours or on Sunday. The API's shared cache still applies.
 
 Board automatic polling runs from 6 a.m. (inclusive) to 8 p.m.
