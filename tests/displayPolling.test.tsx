@@ -17,7 +17,7 @@ test("Calgary polling starts at 6am and stops at 8pm in winter and summer", () =
   assert.equal(BOARD_POLL_INTERVAL_MS, 20_000);
 });
 
-test("DST transition nights stay paused and resume at the correct Calgary 6am", () => {
+test("DST transition Sundays stay paused and Monday resumes at the correct Calgary 6am", () => {
   for (const iso of [
     "2026-03-08T08:59:59Z", // 1:59 MST, before spring jump
     "2026-03-08T09:00:00Z", // 3:00 MDT, after spring jump
@@ -25,9 +25,24 @@ test("DST transition nights stay paused and resume at the correct Calgary 6am", 
     "2026-11-01T08:00:00Z", // 1:00 MST, after fall repeat
   ]) assert.equal(isDisplayPollingTime(new Date(iso)), false);
   assert.equal(isDisplayPollingTime(new Date("2026-03-08T11:59:59Z")), false);
-  assert.equal(isDisplayPollingTime(new Date("2026-03-08T12:00:00Z")), true);
+  assert.equal(isDisplayPollingTime(new Date("2026-03-08T12:00:00Z")), false);
   assert.equal(isDisplayPollingTime(new Date("2026-11-01T12:59:59Z")), false);
-  assert.equal(isDisplayPollingTime(new Date("2026-11-01T13:00:00Z")), true);
+  assert.equal(isDisplayPollingTime(new Date("2026-11-01T13:00:00Z")), false);
+  assert.equal(isDisplayPollingTime(new Date("2026-03-09T11:59:59Z")), false);
+  assert.equal(isDisplayPollingTime(new Date("2026-03-09T12:00:00Z")), true);
+  assert.equal(isDisplayPollingTime(new Date("2026-11-02T12:59:59Z")), false);
+  assert.equal(isDisplayPollingTime(new Date("2026-11-02T13:00:00Z")), true);
+});
+
+test("Sunday is determined in Calgary time, including when UTC is Saturday or Monday", () => {
+  for (const day of ["2026-01-04", "2026-10-04"]) {
+    const offset = day.includes("01-04") ? "-07:00" : "-06:00";
+    for (const hour of [0, 6, 12, 19, 20, 23]) {
+      assert.equal(isDisplayPollingTime(new Date(`${day}T${String(hour).padStart(2, "0")}:00:00${offset}`)), false);
+    }
+  }
+  assert.equal(isDisplayPollingTime(new Date("2026-10-04T00:00:00Z")), true); // Saturday 6pm Calgary
+  assert.equal(isDisplayPollingTime(new Date("2026-10-05T00:00:00Z")), false); // Sunday 6pm Calgary
 });
 
 function pollingHarness() {
@@ -98,6 +113,28 @@ test("opening after hours loads once without recurring reads or retries, then re
     h.tick(); h.visible("hidden"); h.visible("visible");
     assert.equal(calls, 1);
     now = new Date("2026-10-06T06:00:00-06:00");
+    h.tick();
+    assert.equal(calls, 2);
+  } finally { stop(); h.restore(); }
+});
+
+test("an open TV stays paused through Sunday and resumes Monday morning without a reload", async () => {
+  const h = pollingHarness();
+  let now = new Date("2026-10-03T19:59:59-06:00"), calls = 0;
+  const stop = startVisiblePolling(async () => { calls++; }, BOARD_POLL_INTERVAL_MS, () => isDisplayPollingTime(now));
+  try {
+    assert.equal(calls, 1);
+    await Promise.resolve(); await Promise.resolve();
+    for (const iso of [
+      "2026-10-03T20:00:00-06:00", "2026-10-04T06:00:00-06:00",
+      "2026-10-04T12:00:00-06:00", "2026-10-04T19:59:59-06:00",
+      "2026-10-05T05:59:59-06:00",
+    ]) {
+      now = new Date(iso);
+      h.tick(); h.visible("hidden"); h.visible("visible");
+      assert.equal(calls, 1);
+    }
+    now = new Date("2026-10-05T06:00:00-06:00");
     h.tick();
     assert.equal(calls, 2);
   } finally { stop(); h.restore(); }

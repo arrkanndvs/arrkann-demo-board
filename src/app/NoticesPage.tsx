@@ -315,7 +315,7 @@ export function NoticesPage({
 
       <div className="staff-preview-banner staff-preview-banner--live">
         <strong>LIVE WORKFLOW</strong>
-        <span>The TV board refreshes every 20 seconds from 6 a.m. to 8 p.m. Calgary time.</span>
+        <span>The TV board refreshes every 20 seconds, Monday–Saturday from 6 a.m. to 8 p.m. Calgary time.</span>
       </div>
 
       {error && <div className="auth-message auth-message--error notice-page__error">{error}</div>}

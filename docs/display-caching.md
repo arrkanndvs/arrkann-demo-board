@@ -7,20 +7,24 @@ Scheduled notice/date changes appear within roughly 80 seconds during polling
 hours. KPI screens retain their 60-second refresh.
 
 Board and KPI automatic polling runs from 6 a.m. (inclusive) to 8 p.m.
-(exclusive), every day, in America/Edmonton time. This follows Calgary's daylight
-saving time independently of the TV computer's timezone. The current screen and
-notice rotation stay visible overnight. Opening a visible page loads it once,
-including after hours; recurring polling and visibility-triggered refreshes then
-pause. Same-origin archive events still remove the row immediately but skip the
-extra database refresh overnight. Staff pages remain available after hours.
+(exclusive), Monday through Saturday, in America/Edmonton time. Sundays pause
+automatic polling all day. This follows Calgary's daylight saving time
+independently of the TV computer's timezone. The current screen and notice
+rotation stay visible overnight and on Sunday. Opening a visible page loads it
+once, including after hours or on Sunday; recurring polling and
+visibility-triggered refreshes then pause. Same-origin archive events still
+remove the row immediately but skip the extra database refresh outside polling
+hours. Staff pages remain available after hours.
 
-Polling resumes on the first timer tick after 6 a.m. (within 20 seconds on Board
-or 60 seconds on KPIs when the browser is awake). Hidden tabs also stop polling
+Polling resumes on the first timer tick after 6 a.m. Monday through Saturday
+(within 20 seconds on Board or 60 seconds on KPIs when the browser is awake).
+Hidden tabs also stop polling
 and refresh when visible again during polling hours. Requests from the polling
 timer cannot overlap; a request already running at 8 p.m. may finish.
 
-At a fixed 0.25 CU, 14 hours daily in a 31-day month is about 108.5 CU-hours,
-before idle timeout, staff activity, and restarts. This schedule reduces compute
+At a fixed 0.25 CU, 14 hours Monday through Saturday in a 31-day month is
+about 91–94.5 CU-hours (26–27 polling days), before idle timeout, staff activity,
+and restarts. This schedule reduces compute
 use but does not guarantee staying within a 100 CU-hour allowance. Changing the
 browser from 15 to 20 seconds reduces API requests by 25%; the shared 60-second
 database cache still limits database reads separately.
