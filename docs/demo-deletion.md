@@ -23,7 +23,8 @@ The active bootstrap query already excludes archived Demo parents. Shop,
 Admin and TV views all use it. The current page and same-origin browser tabs
 remove the row immediately after success, including when a stale request is
 in flight. Other devices refresh through the TV's 20-second daytime polling.
-Automatic polling pauses from 8 p.m. to 6 a.m. Calgary time; see display-caching.md.
+Automatic polling pauses from 8 p.m. to 6 a.m. Calgary time and all day Sunday;
+see display-caching.md.
 There is no user-facing undo action; the preserved record supports manual
 recovery/audit through an authorized database administrator.
 
