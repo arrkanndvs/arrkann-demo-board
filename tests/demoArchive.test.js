@@ -6,6 +6,7 @@ import { archiveDemo, validateArchiveRequest } from "../server/demoArchive.js";
 import { permissionsForRole } from "../server/permissions.js";
 import { syncDetailStatusFromWork } from "../server/detailWorkflow.js";
 import { detailProgress, deriveStage } from "../shared/demoWorkflow.js";
+import { noticeImageUrl, prepareNoticeImage } from "../server/noticeImageResponse.js";
 
 const db = new PGlite();
 let store, otherStore, actor, boardQuery;
@@ -184,4 +185,27 @@ test("a fresh explicit claim with no checklist progress survives sync and repeat
   assert.equal(await syncDetailStatusFromWork(client, id, actor), "in-progress");
   assert.equal(await syncDetailStatusFromWork(client, id, actor), "in-progress");
   client.release();
+});
+
+test("real notice SQL returns lightweight image versions; upload returns a usable version and archive hides bytes", async () => {
+  const source = await readFile(new URL("../server/index.js", import.meta.url), "utf8");
+  const noticeQuery = /const noticeResult = await client.query\(\s*`([\s\S]*?)`/.exec(source)[1];
+  const staffSource = source.slice(source.indexOf('url.pathname === "/api/staff/notices"'));
+  const staffQuery = /const result = await client.query\(\s*`([\s\S]*?)`/.exec(staffSource)[1];
+  const uploadQuery = /const savedImage = await client.query\(\s*`([\s\S]*?)`/.exec(source)[1];
+  const imageSource = source.slice(source.indexOf("const displayNoticeImageMatch"));
+  const imageQuery = /const result = await pool.query\(\s*`([\s\S]*?)`/.exec(imageSource)[1];
+  const id = (await db.query(`INSERT INTO notices (dealership_id, start_date, end_date, title, rich_text_html)
+    VALUES ($1, current_date - 1, current_date + 10, 'Test notice', 'Test text') RETURNING id`, [store])).rows[0].id;
+  const updated = (await db.query(uploadQuery, [id, "image/png", "test.png", Buffer.from("synthetic image"), 15, actor])).rows[0].updated_at;
+  const notices = await db.query(noticeQuery, [store, "America/Edmonton"]);
+  const row = notices.rows.find(value => value.id === id);
+  assert.ok(row.has_image);
+  assert.equal(row.image_bytes, undefined);
+  assert.equal(noticeImageUrl(id, row.image_version), noticeImageUrl(id, updated));
+  const staffRow = (await db.query(staffQuery, [store])).rows.find(value => value.id === id);
+  assert.equal(noticeImageUrl(id, staffRow.image_version), noticeImageUrl(id, updated));
+  assert.equal(prepareNoticeImage((await db.query(imageQuery, [id])).rows[0]).version, new Date(updated).toISOString());
+  await db.query("UPDATE notices SET archived_at = now() WHERE id = $1", [id]);
+  assert.equal((await db.query(imageQuery, [id])).rows.length, 0);
 });
