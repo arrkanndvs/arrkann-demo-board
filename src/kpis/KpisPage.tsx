@@ -35,6 +35,7 @@ function budgetPercent(actual: number, budget: number) {
 
 export function KpisPage() {
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
     if (requestedLayout === "portrait" || requestedLayout === "landscape") return requestedLayout;
@@ -90,13 +91,13 @@ export function KpisPage() {
       }
     };
 
-    // Fetch once per visit; reopening or reloading the screen gets a new snapshot.
+    // Fetch on entry and each explicit KPI click, with no recurring polling.
     void refresh();
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [refreshVersion]);
 
   function changeLayout(nextLayout: "landscape" | "portrait") {
     setLayout(nextLayout);
@@ -135,7 +136,7 @@ export function KpisPage() {
             <strong>{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</strong>
             <div className="display-toggle" aria-label="Display page">
               <button type="button" onClick={goToBoard}>Board</button>
-              <button type="button" className="display-toggle__button--active" aria-current="page">KPIs</button>
+              <button type="button" className="display-toggle__button--active" aria-current="page" onClick={() => setRefreshVersion((version) => version + 1)}>KPIs</button>
             </div>
             <div className="orientation-toggle" aria-label="Display orientation">
               <button

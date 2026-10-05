@@ -24,7 +24,7 @@ Returns:
 - active dealership/selected/corporate Notices visible to that dealership
 
 The Board refreshes every 20 seconds during its scheduled polling hours.
-The KPI display loads once when accessed and does not poll while left open.
+The KPI display loads when accessed and reloads whenever its KPI button is clicked, including while already open. It does not poll while left open.
 See display-caching.md for cache behavior and the overnight/Sunday pause.
 
 ## Database role
