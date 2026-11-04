@@ -18,6 +18,10 @@ minimum card sizes. A day can continue on the next page; no demo is discarded.
 Blockers appear in a dark red, full-width AT RISK banner at the top of the card.
 The larger white note text wraps without truncation, and pagination reserves space
 for its lines. The workflow stage remains separately visible on the right.
+Ordinary job notes appear in a full-width Job Notes panel below the card fields.
+Notes retain their text, line breaks and saved order, with wrapping and extra card
+height for longer notes. Blocker notes stay in the AT RISK banner; empty job notes
+and empty note panels are omitted.
 Notices remain in the existing display cycle. No API or database changes are needed.
 
 Validation: the automated suite covers busy-day, day-heading, short-screen and

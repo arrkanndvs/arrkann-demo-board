@@ -5160,6 +5160,32 @@ button, input, select { font: inherit; }
   font-size: 17px;
   overflow-wrap: anywhere;
 }
+.board-shell--portrait .magnet-card__notes {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(0,72,81,.22);
+  border-radius: 5px;
+  background: rgba(255,255,255,.75);
+  color: #173238;
+}
+.board-shell--portrait .magnet-card__notes > strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--night-sky);
+  font-size: 13px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.board-shell--portrait .magnet-card__notes ul { margin: 0; padding-left: 20px; }
+.board-shell--portrait .magnet-card__notes li {
+  font-size: 18px;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .magnet-card__notes li + li { margin-top: 6px; }
 .board-shell--portrait .magnet-card__blocker {
   grid-column: 1 / -1;
   grid-row: 1;
@@ -5197,6 +5223,7 @@ button, input, select { font: inherit; }
   .board-shell--portrait .magnet-card__propak-status { font-size: 14px; }
   .board-shell--portrait .magnet-card__sublet { font-size: 15px; }
   .board-shell--portrait .magnet-card__blocker > span { font-size: 20px; }
+  .board-shell--portrait .magnet-card__notes li { font-size: 16px; }
 }
 @media (max-width: 599px) {
   .board-shell--portrait .magnet-card { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
