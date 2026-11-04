@@ -4903,3 +4903,7 @@ button, input, select { font: inherit; }
 .staff-store-selector { display: grid; gap: 4px; color: white; font-size: 11px; font-weight: 700; }
 .staff-store-selector select { max-width: 200px; padding: 8px; border-radius: 6px; color: #004851; background: white; }
 .display-data-warning { margin: 0; padding: 10px 20px; background: #FDD26E; color: #004851; font-size: 18px; }
+.users-page input[type="email"], .users-page input[type="search"], .users-page select { width: 100%; padding: 10px; border: 1px solid #c6d7d7; border-radius: 8px; box-sizing: border-box; font: inherit; }
+.users-page .technicians-roster small { overflow-wrap: anywhere; }
+.users-setup { margin-top: 24px; padding: 24px; background: white; border: 1px solid #d7e0de; border-radius: 12px; overflow-wrap: anywhere; }
+.users-setup h2 { margin-top: 0; }

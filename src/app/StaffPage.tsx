@@ -9,6 +9,8 @@ import {
 } from "react";
 import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
 import {
+  loadStoreUsers,
+  saveStoreUserAccess,
   loadStaffTechnicians,
   saveStaffTechnician,
   type StaffTechnician,
@@ -33,6 +35,7 @@ import { announceDemoArchived, subscribeDemoArchived, excludeArchivedDemos } fro
 import { NoticesPage } from "./NoticesPage";
 import { KpisPage } from "./KpisPage";
 import { TechniciansPage } from "./TechniciansPage";
+import { UsersPage } from "./UsersPage";
 import { TechnicianSelect } from "./TechnicianSelect";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
@@ -312,7 +315,7 @@ function StaffNav({
   permissions,
   dealershipCode,
 }: {
-  section: "shop" | "demos" | "notices" | "kpis" | "technicians";
+  section: "shop" | "demos" | "notices" | "kpis" | "technicians" | "users";
   dealershipCode: string;
   permissions: StaffPermissions;
 }) {
@@ -335,6 +338,9 @@ function StaffNav({
       )}
       {permissions.manageTechnicians && (
         <a className={section === "technicians" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=technicians&dealership=${encodeURIComponent(dealershipCode)}`}>Technicians</a>
+      )}
+      {permissions.manageUsers && (
+        <a className={section === "users" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=users&dealership=${encodeURIComponent(dealershipCode)}`}>Users</a>
       )}
       {permissions.manageKpis && (
         <a className={section === "kpis" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=kpis&dealership=${encodeURIComponent(dealershipCode)}`}>
@@ -1107,18 +1113,22 @@ export function StaffPage({
     manageCorporateNotices: false,
     multiDealership: false,
   };
-  const requestedSection: "shop" | "demos" | "notices" | "kpis" | "technicians" =
+  const requestedSection: "shop" | "demos" | "notices" | "kpis" | "technicians" | "users" =
     sectionParam === "shop"
       ? "shop"
       : sectionParam === "notices"
         ? "notices"
-        : sectionParam === "technicians"
-          ? "technicians"
-          : sectionParam === "kpis"
-            ? "kpis"
-            : "demos";
-  const section: "shop" | "demos" | "notices" | "kpis" | "technicians" =
-    requestedSection === "technicians" && !permissions.manageTechnicians
+        : sectionParam === "users"
+          ? "users"
+          : sectionParam === "technicians"
+            ? "technicians"
+            : sectionParam === "kpis"
+              ? "kpis"
+              : "demos";
+  const section: "shop" | "demos" | "notices" | "kpis" | "technicians" | "users" =
+    requestedSection === "users" && !permissions.manageUsers
+      ? (permissions.manageDemos ? "demos" : "shop")
+      : requestedSection === "technicians" && !permissions.manageTechnicians
       ? (permissions.manageDemos ? "demos" : "shop")
       : requestedSection === "kpis" && !permissions.manageKpis
       ? (permissions.manageDemos ? "demos" : "shop")
@@ -1349,6 +1359,9 @@ export function StaffPage({
       <div className="staff-app__content">
         {!access ? (
           <div className="staff-empty" role="alert"><strong>You do not have access to this dealership.</strong><p>Open a dealership assigned to your account.</p></div>
+        ) : section === "users" ? (
+          <UsersPage key={dealershipCode} dealershipCode={dealershipCode} dealershipName={dealershipName} currentUserId={identity.id}
+            loadUsers={loadStoreUsers} saveUser={saveStoreUserAccess} />
         ) : section === "technicians" ? (
           <TechniciansPage key={access?.code ?? dealershipCode} dealershipCode={access?.code ?? dealershipCode} dealershipName={dealershipName}
             loadTechnicians={loadStaffTechnicians} saveTechnician={saveStaffTechnician} />

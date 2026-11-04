@@ -18,7 +18,7 @@ const save = (body, extra = {}) => saveTechnician({ pool, identity: identity(), 
 const list = () => listTechnicians({ pool, identity: identity(), dealershipCode: "TEST" });
 before(async () => {
   await db.exec("CREATE ROLE demo_board_api; CREATE ROLE demo_board_staff;");
-  for (const name of ["001_multi_dealership_foundation", "002_demo_workflow_v2", "003_staff_auth_roles", "004_detail_claim_status", "005_notice_images", "006_technician_roster"]) {
+  for (const name of ["001_multi_dealership_foundation", "002_demo_workflow_v2", "003_staff_auth_roles", "004_detail_claim_status", "005_notice_images", "006_technician_roster", "007_vin_last8", "008_store_user_management"]) {
     await db.exec(await readFile(new URL(`../db/migrations/${name}.sql`, import.meta.url), "utf8"));
   }
   store = (await db.query("INSERT INTO dealerships (code,name) VALUES ('TEST','Test') RETURNING id")).rows[0].id;

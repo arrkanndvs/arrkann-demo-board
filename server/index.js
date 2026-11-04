@@ -7,6 +7,7 @@ import { detailProgress, deriveStage } from "../shared/demoWorkflow.js";
 import { syncDetailStatusFromWork } from "./detailWorkflow.js";
 import { permissionsForRole, requireDealershipPermission } from "./permissions.js";
 import { archiveDemo } from "./demoArchive.js";
+import { listStoreUsers, saveStoreUser } from "./userManagement.js";
 import { listTechnicians, saveTechnician, resolveTechnician } from "./technicians.js";
 import { loadDemoForWrite, writeActivity } from "./demoRepository.js";
 import { URL } from "node:url";
@@ -190,6 +191,7 @@ async function loadStaffIdentity(payload) {
          FROM user_dealership_access uda
          JOIN dealerships d ON d.id = uda.dealership_id
          WHERE uda.user_id = $1
+           AND uda.is_active = true
            AND d.is_active = true
          ORDER BY d.name`,
         [user.id],
@@ -1174,6 +1176,25 @@ const server = http.createServer(async (req, res) => {
       const data = await bootstrapCache.get(code, () => loadBootstrap(code));
       if (!data) throw httpError(404, "Dealership not found", "DEALERSHIP_NOT_FOUND");
       sendJson(res, 200, data);
+    } catch (error) { sendStaffError(res, error); }
+    return;
+  }
+
+  const userAccessMatch = /^\/api\/staff\/users(?:\/([^/]+))?$/.exec(url.pathname);
+  if (userAccessMatch && ["GET", "POST", "PATCH"].includes(req.method)) {
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = req.method === "GET" ? {} : await readJsonBody(req);
+      const requested = req.method === "GET" ? url.searchParams.get("dealership") : body?.dealershipCode;
+      const dealershipCode = typeof requested === "string" ? requested.trim().toUpperCase() : "";
+      if (!/^[A-Z0-9-]{2,16}$/.test(dealershipCode)) throw httpError(400, "Select a dealership", "INVALID_DEALERSHIP");
+      if (req.method === "GET" && !userAccessMatch[1]) {
+        const users = await listStoreUsers({ pool: staffPool, identity, dealershipCode });
+        sendJson(res, 200, { users });
+      } else if ((req.method === "POST" && !userAccessMatch[1]) || (req.method === "PATCH" && userAccessMatch[1])) {
+        const result = await saveStoreUser({ pool: staffPool, identity, dealershipCode, userId: userAccessMatch[1], body });
+        sendJson(res, req.method === "POST" ? 201 : 200, result);
+      } else sendJson(res, 405, { error: "Method not allowed" });
     } catch (error) { sendStaffError(res, error); }
     return;
   }

@@ -380,3 +380,36 @@ export async function saveStaffTechnician(dealershipCode: string, technician: { 
     { method: technician.id ? "PATCH" : "POST", body: JSON.stringify({ dealershipCode, ...technician }) },
   );
 }
+
+export type StaffUserRole = "technician" | "admin" | "manager";
+export interface ManagedStoreUser {
+  id: string;
+  displayName: string;
+  email: string | null;
+  role: StaffUserRole;
+  active: boolean;
+  accountActive: boolean;
+  accountLinked: boolean;
+  editable: boolean;
+}
+export interface SaveStoreUserPayload {
+  id?: string;
+  displayName?: string;
+  email?: string;
+  role: StaffUserRole;
+  active: boolean;
+}
+export async function loadStoreUsers(dealershipCode: string) {
+  return staffRequest<{ users: ManagedStoreUser[] }>(
+    `/api/staff/users?dealership=${encodeURIComponent(dealershipCode)}`, { method: "GET" },
+  );
+}
+export async function saveStoreUserAccess(dealershipCode: string, user: SaveStoreUserPayload) {
+  const body = user.id
+    ? { dealershipCode, role: user.role, active: user.active }
+    : { dealershipCode, displayName: user.displayName, email: user.email, role: user.role, active: user.active };
+  return staffRequest<{ ok: true; id: string }>(
+    `/api/staff/users${user.id ? `/${encodeURIComponent(user.id)}` : ""}`,
+    { method: user.id ? "PATCH" : "POST", body: JSON.stringify(body) },
+  );
+}
