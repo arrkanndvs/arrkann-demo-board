@@ -34,7 +34,7 @@ import { KpisPage } from "./KpisPage";
 import { SettingsPage } from "./SettingsPage";
 import { staffAccessLabel } from "../../shared/staffRoles.js";
 import { resolveSettingsTab } from "../../shared/settingsNavigation.js";
-import { StaffNav, WorkingDealershipSelector } from "./StaffNavigation";
+import { StaffNav, WorkingDealershipSelector, ShopPageHeader } from "./StaffNavigation";
 import { TechnicianSelect } from "./TechnicianSelect";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
@@ -371,6 +371,7 @@ function WorkChecklist({
 function ShopPage({
   demos,
   dealershipName,
+  dealershipCode,
   onPdiChange,
   onDetailChange,
   onWorkItemChange,
@@ -380,6 +381,7 @@ function ShopPage({
 }: {
   demos: StaffDemo[];
   dealershipName: string;
+  dealershipCode: string;
   onPdiChange: (demoId: string, status: PdiStatus) => Promise<void>;
   onDetailChange: (demoId: string, status: "in-progress") => Promise<void>;
   onWorkItemChange: (demoId: string, catalogId: string, complete: boolean) => Promise<void>;
@@ -423,16 +425,7 @@ function ShopPage({
 
   return (
     <>
-      <div className="staff-app__title-row">
-        <div>
-          <span className="eyebrow">{dealershipName} · Technician</span>
-          <h1>Shop Status</h1>
-          <p>Update PDI, complete assigned Detail/Protection work, and add Notes or Blockers. Demo information is read-only.</p>
-        </div>
-        <div className="staff-app__view-links">
-          <a href="/?view=board&layout=landscape">Open TV Board</a>
-        </div>
-      </div>
+      <ShopPageHeader dealershipCode={dealershipCode} dealershipName={dealershipName} />
 
       <div className="staff-preview-banner staff-preview-banner--live">
         <strong>LIVE WORKFLOW</strong>
@@ -1329,6 +1322,7 @@ export function StaffPage({
           <ShopPage
             demos={demos}
             dealershipName={dealershipName}
+            dealershipCode={dealershipCode}
             onPdiChange={persistPdi}
             onDetailChange={persistDetail}
             onWorkItemChange={persistWorkItem}

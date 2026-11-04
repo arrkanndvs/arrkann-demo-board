@@ -3,7 +3,7 @@ import "./dom.js";
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { StaffNav, SettingsNav, WorkingDealershipSelector } from "../src/app/StaffNavigation";
+import { StaffNav, SettingsNav, WorkingDealershipSelector, ShopPageHeader } from "../src/app/StaffNavigation";
 import { permissionsForRole } from "../server/permissions.js";
 import type { StaffIdentity } from "../src/app/StaffPage";
 afterEach(cleanup);
@@ -30,4 +30,17 @@ test("Super Users see a working-store selector with one store and can switch amo
   assert.deepEqual(calls,["OTHER"]);
   rerender(<WorkingDealershipSelector identity={{...identity,globalRole:"user"}} dealershipCode="TEST" />);
   assert.equal(screen.queryByRole("combobox"),null);
+});
+
+test("Shop Status opens the TV board for the working dealership, including Carstairs", () => {
+  const { rerender } = render(<ShopPageHeader dealershipCode="ATW" dealershipName="Carstairs" />);
+  for (const [code,name] of [["ATW","Carstairs"],["ACE","Calgary East"],["EDM","Edmonton"]]) {
+    rerender(<ShopPageHeader dealershipCode={code} dealershipName={name} />);
+    const href = screen.getByRole("link",{name:"Open TV Board"}).getAttribute("href")!;
+    const url = new URL(href,"https://example.invalid");
+    assert.equal(url.searchParams.get("dealership"),code);
+    assert.equal(url.searchParams.get("view"),"board");
+    assert.equal(url.searchParams.get("layout"),"landscape");
+    assert.ok(screen.getByText(`${name} · Technician`));
+  }
 });

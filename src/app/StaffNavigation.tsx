@@ -1,5 +1,6 @@
 import React from "react";
 import type { StaffIdentity, StaffPermissions } from "./StaffPage";
+import { displayPageHref } from "../../shared/dealershipContext.js";
 import { settingsHref, workingDealershipHref, type SettingsTab } from "../../shared/settingsNavigation.js";
 
 export function StaffNav({ section, permissions, dealershipCode }: {
@@ -35,4 +36,17 @@ export function WorkingDealershipSelector({ identity, dealershipCode, onSelect }
       {identity.dealerships.map((store) => <option key={store.id} value={store.code}>{store.name}</option>)}
     </select>
   </label>;
+}
+
+export function ShopPageHeader({ dealershipCode, dealershipName }: { dealershipCode: string; dealershipName: string }) {
+  return <div className="staff-app__title-row">
+    <div>
+      <span className="eyebrow">{dealershipName} · Technician</span>
+      <h1>Shop Status</h1>
+      <p>Update PDI, complete assigned Detail/Protection work, and add Notes or Blockers. Demo information is read-only.</p>
+    </div>
+    <div className="staff-app__view-links">
+      <a href={displayPageHref("board", "landscape", dealershipCode)}>Open TV Board</a>
+    </div>
+  </div>;
 }
