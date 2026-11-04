@@ -2,6 +2,7 @@ import { displayPageHref } from "../../shared/dealershipContext.js";
 import { paginatePortraitGroups } from "./pagination";
 import { portraitCardHeight } from "./ProPakOptions";
 import { PortraitDemoCard, workLabel } from "./PortraitDemoCard";
+import { measurePortraitLayout, type PortraitDisplayDemo } from "./portraitLayout";
 import type { CSSProperties } from "react";
 import { startVisiblePolling } from "../api/visiblePolling";
 import { BOARD_POLL_INTERVAL_MS, isDisplayPollingTime } from "../api/displayPolling";
@@ -20,8 +21,12 @@ const MIN_NOTICE_BODY_FONT_SIZE = 18;
 type DemoGroup = {
   key: string;
   date: Date;
-  demos: DemoRecord[];
+  demos: PortraitDisplayDemo[];
 };
+
+function displayDemoCount(demos: PortraitDisplayDemo[]) {
+  return new Set(demos.map((demo) => demo.displaySourceId ?? demo.id)).size;
+}
 
 function overallStatus(demo: DemoRecord): OverallStatus {
   const required = [demo.service, demo.detail, demo.protection].filter((s) => s !== "na");
@@ -113,7 +118,7 @@ function scheduledSlotKey(date: Date) {
   return `${dateKey(date)}-${date.getHours()}-${date.getMinutes()}`;
 }
 
-function groupByDay(demos: DemoRecord[]) {
+function groupByDay(demos: PortraitDisplayDemo[]) {
   return demos.reduce<DemoGroup[]>((acc, demo) => {
     const key = dateKey(demo.scheduledAt);
     const existing = acc.find((group) => group.key === key);
@@ -304,13 +309,13 @@ function NoticeSlide({
   );
 }
 
-function DemoRow({ demo, portrait = false, minHeight }: { demo: DemoRecord; portrait?: boolean; minHeight?: number }) {
+function DemoRow({ demo, portrait = false, minHeight }: { demo: PortraitDisplayDemo; portrait?: boolean; minHeight?: number }) {
   const status = overallStatus(demo);
   const tone = rowTone(demo);
 
   if (portrait) return (
     <PortraitDemoCard demo={demo} tone={tone} stageLabel={stageText(demo.stage, demo.pdiTech)}
-      dateLabel={formatNextDemoCalendarDate(demo.scheduledAt)} timeLabel={formatTime(demo.scheduledAt)} minHeight={minHeight} />
+      dateLabel={formatNextDemoCalendarDate(demo.scheduledAt)} timeLabel={formatTime(demo.scheduledAt)} minHeight={minHeight} notesContinuation={demo.notesContinuation} />
   );
 
   return (
@@ -359,6 +364,12 @@ export function BoardPage() {
   const [pageIndex, setPageIndex] = useState(0);
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const scheduleRef = useRef<HTMLElement>(null);
+  const measurementRef = useRef<HTMLDivElement>(null);
+  const [measurementWidth, setMeasurementWidth] = useState(0);
+  const [measuredLayout, setMeasuredLayout] = useState<{
+    source: DemoRecord[]; demos: PortraitDisplayDemo[]; heights: Record<string, number>;
+  } | null>(null);
+  const [fitError, setFitError] = useState(false);
   const [portraitSpace, setPortraitSpace] = useState({ height: 1600, cardHeight: 184, width: window.innerWidth });
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
@@ -386,11 +397,13 @@ export function BoardPage() {
     [demos, todayStart.getTime()],
   );
 
-  const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
-  const cardHeight = (demo: DemoRecord) => portraitCardHeight(demo, portraitSpace.cardHeight, portraitSpace.width);
+  const currentMeasurements = measuredLayout?.source === upcoming ? measuredLayout : null;
+  const displayDemos = layout === "portrait" ? currentMeasurements?.demos ?? upcoming : upcoming;
+  const groups = useMemo(() => groupByDay(displayDemos), [displayDemos]);
+  const cardHeight = (demo: DemoRecord) => currentMeasurements?.heights[demo.id] ?? portraitCardHeight(demo, portraitSpace.cardHeight, portraitSpace.width);
   const pages = useMemo(() => layout === "portrait"
     ? paginatePortraitGroups(groups, portraitSpace.height, portraitSpace.cardHeight, cardHeight)
-    : paginateGroups(groups, LANDSCAPE_DEMOS_PER_PAGE), [groups, layout, portraitSpace]);
+    : paginateGroups(groups, LANDSCAPE_DEMOS_PER_PAGE), [groups, layout, portraitSpace, currentMeasurements]);
   const activeNotices = useMemo(
     () => noticeItems.filter((item) => isNoticeActive(item, todayStart)),
     [noticeItems, todayStart.getTime()],
@@ -401,7 +414,7 @@ export function BoardPage() {
   const noticeIndex = isNoticeSlide ? pageIndex - boardPageCount : -1;
   const activeNotice = noticeIndex >= 0 ? activeNotices[noticeIndex] : undefined;
   const activePage = isNoticeSlide ? [] : (pages[pageIndex] ?? pages[0] ?? []);
-  const pageDemoCount = activePage.reduce((total, group) => total + group.demos.length, 0);
+  const pageDemoCount = displayDemoCount(activePage.flatMap((group) => group.demos));
   const activeNoticeDisplaySeconds = activeNotice && "displaySeconds" in activeNotice
     ? Number(activeNotice.displaySeconds ?? 0)
     : 0;
@@ -426,6 +439,7 @@ export function BoardPage() {
       const height = Math.max(0, schedule.clientHeight - 48);
       const cardHeight = window.innerWidth < 600 ? 268 : window.innerWidth >= 900 ? 184 : 156;
       const width = window.innerWidth;
+      setMeasurementWidth(schedule.clientWidth - 16);
       setPortraitSpace((current) => current.height === height && current.cardHeight === cardHeight && current.width === width
         ? current : { height, cardHeight, width });
     };
@@ -435,6 +449,29 @@ export function BoardPage() {
     measure();
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
   }, [layout, displayData !== null, isNoticeSlide]);
+
+  useLayoutEffect(() => {
+    const container = measurementRef.current;
+    if (layout !== "portrait" || !container || measurementWidth <= 0) return;
+    let active = true;
+    const measure = () => {
+      if (!active) return;
+      try {
+        const result = measurePortraitLayout(upcoming, container, portraitSpace.height - 36, portraitSpace.cardHeight);
+        setFitError(false);
+        setMeasuredLayout((current) => current?.source === upcoming && JSON.stringify(current.heights) === JSON.stringify(result.heights)
+          && JSON.stringify(current.demos) === JSON.stringify(result.demos) ? current : { source: upcoming, ...result });
+      } catch (error) {
+        console.error("Unable to fit portrait cards", error);
+        setFitError(true);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    void document.fonts?.ready.then(measure);
+    return () => { active = false; observer.disconnect(); };
+  }, [layout, upcoming, measurementWidth, portraitSpace.height, portraitSpace.cardHeight, isNoticeSlide]);
 
   useEffect(() => {
     let mounted = true;
@@ -619,15 +656,15 @@ export function BoardPage() {
             <span>PDI Tech</span><span>PDI</span><span>Clean</span><span>ProPak</span><span>Sublet</span><span>Stage</span>
           </div>
 
-          <div className="weekly-rows" style={layout === "portrait" ? {
+          <div className="weekly-rows" style={layout === "portrait" && !fitError ? {
             gridTemplateRows: activePage.flatMap((group) => ["28px", ...group.demos.map((demo) => `minmax(${cardHeight(demo) - 8}px, ${cardHeight(demo)}fr)`)]).join(" "),
             maxHeight: activePage.reduce((total, group) => total + 36 + group.demos.reduce((sum, demo) => sum + Math.max(368, cardHeight(demo)), 0), 0),
           } as CSSProperties : undefined}>
-            {activePage.map((group) => (
+            {layout === "portrait" && fitError ? <p role="status">Increase the window height to display a complete demo card.</p> : activePage.map((group) => (
               <div className="day-group" key={group.key}>
                 <div className="day-divider">
                   <strong>{formatDay(group.date)}</strong>
-                  <span>{group.demos.length} demo{group.demos.length === 1 ? "" : "s"}</span>
+                  <span>{displayDemoCount(group.demos)} demo{displayDemoCount(group.demos) === 1 ? "" : "s"}</span>
                 </div>
                 {group.demos.map((demo) => <DemoRow key={demo.id} demo={demo} portrait={layout === "portrait"} minHeight={layout === "portrait" ? cardHeight(demo) - 8 : undefined} />)}
               </div>
@@ -662,6 +699,9 @@ export function BoardPage() {
         </section>
         </>}
       </div>
+      {layout === "portrait" && !isNoticeSlide && <div ref={measurementRef} className="portrait-card-measurements" aria-hidden="true" style={{ width: measurementWidth }}>
+        {upcoming.map((demo) => <DemoRow key={demo.id} demo={demo} portrait minHeight={0} />)}
+      </div>}
     </main>
   );
 }

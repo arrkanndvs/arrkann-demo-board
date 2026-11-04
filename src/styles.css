@@ -5186,6 +5186,17 @@ button, input, select { font: inherit; }
   overflow-wrap: anywhere;
 }
 .board-shell--portrait .magnet-card__notes li + li { margin-top: 6px; }
+.board-shell--portrait .portrait-card-measurements {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+.board-shell--portrait .magnet-card--notes-continuation .magnet-card__customer-work > :not(.magnet-card__customer) { display: none; }
 .board-shell--portrait .magnet-card__blocker {
   grid-column: 1 / -1;
   grid-row: 1;

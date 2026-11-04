@@ -10,8 +10,8 @@ export function workLabel(status: WorkStatus) {
   return "○";
 }
 
-export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel, minHeight }: {
-  demo: DemoRecord; tone: string; stageLabel: string; timeLabel: string; dateLabel: string; minHeight?: number;
+export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel, minHeight, notesContinuation = 0 }: {
+  demo: DemoRecord; tone: string; stageLabel: string; timeLabel: string; dateLabel: string; minHeight?: number; notesContinuation?: number;
 }) {
   const interior = demo.workItems?.find((item) => item.category === "detail" && /^interior clean$/i.test(item.name));
   const exterior = demo.workItems?.find((item) => item.category === "detail" && /^exterior clean$/i.test(item.name));
@@ -21,7 +21,7 @@ export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel,
     </span>
   );
   return (
-    <article className={`portrait-demo-card magnet-card${demo.blocker ? " magnet-card--blocked" : ""} demo-row-tone--${tone}`} style={{ minHeight }}>
+    <article data-demo-id={demo.id} className={`portrait-demo-card magnet-card${demo.blocker ? " magnet-card--blocked" : ""}${notesContinuation ? " magnet-card--notes-continuation" : ""} demo-row-tone--${tone}`} style={{ minHeight }}>
       {demo.blocker && <div className="magnet-card__blocker" role="note" aria-label="At risk">
         <strong>AT RISK</strong>
         <span>{demo.blocker}</span>
@@ -56,7 +56,7 @@ export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel,
         <span>{demo.sublet.status === "required" ? "NOT SCHEDULED" : demo.sublet.status.toUpperCase()}
           {demo.sublet.scheduledAt && ` · ${demo.sublet.scheduledAt.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase()}`}</span>
       </div>}
-      <JobNotes notes={demo.notes} />
+      <JobNotes notes={demo.notes} continued={notesContinuation > 0} />
     </article>
   );
 }
