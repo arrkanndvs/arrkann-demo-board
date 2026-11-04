@@ -4912,3 +4912,131 @@ button, input, select { font: inherit; }
 .settings-nav a[aria-current="page"] { background: #004851; color: white; }
 .stores-page select, .stores-page input[type="number"] { width: 100%; padding: 10px; border: 1px solid #c6d7d7; border-radius: 8px; box-sizing: border-box; font: inherit; }
 .staff-app__context { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-width: 0; }
+
+/* Portrait TV cards: use the display height for readability, up to seven demos. */
+.board-shell--portrait .schedule-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.board-shell--portrait .board-grid--header { display: none; }
+.board-shell--portrait .weekly-rows {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px;
+}
+.board-shell--portrait .day-group { display: contents; }
+.board-shell--portrait .day-divider {
+  height: 28px;
+  font-size: 18px;
+  border: 0;
+  border-radius: 4px;
+}
+.board-shell--portrait .day-divider span { font-size: 14px; }
+.board-shell--portrait .page-footer { flex: 0 0 32px; }
+.board-shell--portrait .portrait-demo-card {
+  min-width: 0;
+  min-height: 176px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 8px solid var(--row-accent, var(--night-sky));
+  border-radius: 10px;
+  line-height: 1.15;
+}
+.board-shell--portrait .portrait-demo-card__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(140px, .65fr);
+  align-items: center;
+  gap: 16px;
+}
+.board-shell--portrait .portrait-demo-card__customer {
+  color: #102f35;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-shell--portrait .portrait-demo-card__time {
+  color: var(--night-sky);
+  font-size: clamp(23px, 2.8vw, 32px);
+  white-space: nowrap;
+}
+.board-shell--portrait .portrait-demo-card .stage-chip {
+  display: flex;
+  position: static;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  height: auto;
+  width: 100%;
+  max-width: none;
+  padding: 6px 10px;
+  font-size: clamp(14px, 1.65vw, 19px);
+  line-height: 1.1;
+  white-space: normal;
+}
+.board-shell--portrait .portrait-demo-card__unit {
+  font-size: clamp(21px, 2.4vw, 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-shell--portrait .portrait-demo-card__meta {
+  display: grid;
+  grid-template-columns: .85fr 1.1fr 1fr 1fr;
+  gap: 6px 12px;
+  color: #263f44;
+  font-size: clamp(16px, 1.8vw, 21px);
+}
+.board-shell--portrait .portrait-demo-card__meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .portrait-demo-card__work {
+  display: grid;
+  grid-template-columns: .65fr .7fr .8fr minmax(0, 2fr);
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(0,72,81,.2);
+  font-size: clamp(17px, 1.85vw, 22px);
+  font-weight: 700;
+}
+.board-shell--portrait .portrait-demo-card__work b { font-size: 1.25em; }
+.board-shell--portrait .portrait-demo-card__sublet {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: clamp(15px, 1.65vw, 19px);
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .portrait-demo-card__sublet > span { font-size: .85em; }
+.board-shell--portrait .portrait-demo-card__blocker {
+  color: #8c211a;
+  font-size: 18px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 899px) {
+  .board-shell--portrait .portrait-demo-card { min-height: 148px; padding: 8px 12px; gap: 4px; }
+  .board-shell--portrait .portrait-demo-card__heading { gap: 10px; grid-template-columns: minmax(0, 1fr) auto minmax(120px, .65fr); }
+  .board-shell--portrait .portrait-demo-card__meta { font-size: 14px; }
+  .board-shell--portrait .portrait-demo-card__work { font-size: 16px; gap: 6px; }
+  .board-shell--portrait .portrait-demo-card__sublet { font-size: 14px; }
+}
+@media (max-width: 599px) {
+  .board-shell--portrait .portrait-demo-card__heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .board-shell--portrait .portrait-demo-card .stage-chip { grid-column: 1 / -1; }
+  .board-shell--portrait .portrait-demo-card__meta { grid-template-columns: 1fr 1fr; }
+  .board-shell--portrait .portrait-demo-card__work { grid-template-columns: repeat(3, 1fr); }
+  .board-shell--portrait .portrait-demo-card__sublet { grid-column: 1 / -1; }
+  .board-shell--portrait .portrait-demo-card { min-height: 260px; max-height: none; }
+}
