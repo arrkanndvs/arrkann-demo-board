@@ -37,7 +37,7 @@ test("pagination reserves space for ProPak rows and retains every demo", () => {
   const height = (demo: DemoRecord) => portraitCardHeight(demo, 184, 1080);
   assert.equal(height(demos[1]), 184);
   assert.ok(height(demos[0]) > height(demos[1]));
-  const pages = paginatePortraitGroups([{ key: "today", date: new Date(), demos }], 1340, 184, height);
+  const pages = paginatePortraitGroups([{ key: "today", date: new Date(), demos }], 1324, 184, height);
   assert.deepEqual(pages.map((page) => page[0].demos.length), [6, 1]);
   assert.deepEqual(pages.flatMap((page) => page.flatMap((group) => group.demos.map((demo) => demo.id))), demos.map((demo) => demo.id));
 });
