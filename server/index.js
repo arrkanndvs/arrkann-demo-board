@@ -363,9 +363,6 @@ async function loadBootstrap(dealershipCode) {
          AND dr.scheduled_at >= (
            date_trunc('day', current_timestamp AT TIME ZONE $2) AT TIME ZONE $2
          )
-         AND dr.scheduled_at < (
-           (date_trunc('day', current_timestamp AT TIME ZONE $2) + interval '21 days') AT TIME ZONE $2
-         )
        ORDER BY dr.scheduled_at, dr.id`,
       [store.id, store.timezone],
     );

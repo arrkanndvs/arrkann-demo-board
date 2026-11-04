@@ -132,6 +132,27 @@ test("actual display SQL isolates demos, KPIs and notices; users and rosters are
   }
 });
 
+test("shared bootstrap includes November 30 and later demos, excluding past, archived and other-store records", async () => {
+  const source = await readFile(new URL("../server/index.js", import.meta.url), "utf8");
+  const sql = /const demoResult = await client.query\(\s*`([\s\S]*?)`/.exec(source)[1]
+    .replaceAll("current_timestamp", "TIMESTAMPTZ '2026-11-04 12:00:00+00'");
+  const location = (await db.query("INSERT INTO dealerships (code,name) VALUES ('FUTURETEST','Synthetic future-demo store') RETURNING id")).rows[0].id;
+  const insertDemo = async (scheduledAt, archived = false, dealershipId = location) => (
+    await db.query(`INSERT INTO demo_records
+      (dealership_id,scheduled_at,customer_name,unit_description,stock_number,vin_last6,archived_at)
+      VALUES ($1,$2,'Synthetic customer','Synthetic RV','FUTURE','12345678',$3) RETURNING id`,
+    [dealershipId, scheduledAt, archived ? new Date("2026-11-04T12:00:00Z") : null])
+  ).rows[0].id;
+  await insertDemo("2026-11-03T23:59:59-07:00");
+  const today = await insertDemo("2026-11-04T00:00:00-07:00");
+  const november30 = await insertDemo("2026-11-30T12:00:00-07:00");
+  const nextYear = await insertDemo("2027-06-01T12:00:00-06:00");
+  await insertDemo("2026-11-30T13:00:00-07:00", true);
+  await insertDemo("2026-11-30T14:00:00-07:00", false, other);
+  assert.deepEqual((await db.query(sql, [location, "America/Edmonton"])).rows.map((row) => row.id),
+    [today, november30, nextYear]);
+});
+
 test("the same technician name at two stores has separate IDs and independent active status", async () => {
   const local = await save({ displayName: "Same named technician", active: true });
   const foreign = await saveTechnician({ pool, identity: identity("manager", other), dealershipCode: "OTHER", body: { displayName: "Same named technician", active: true } });
