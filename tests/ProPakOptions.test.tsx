@@ -52,3 +52,13 @@ test("card height reserves space for the full blocker banner, including wrapped 
   assert.ok(long > short);
   assert.ok(multiline > short);
 });
+
+test("pagination accounts for wrapped job notes and preserves every demo", () => {
+  const notes = [{ id: "job", type: "note" as const, body: "Check all requested accessories before delivery. ".repeat(12) }];
+  const demos = Array.from({ length: 8 }, (_, index) => ({ id: String(index), customer: "Example", notes: index === 2 ? notes : [] } as DemoRecord));
+  const height = (demo: DemoRecord) => portraitCardHeight(demo, 184, 1080);
+  assert.ok(height(demos[2]) > height(demos[0]));
+  const pages = paginatePortraitGroups([{ key: "today", date: new Date(), demos }], 1400, 184, height);
+  for (const page of pages) assert.ok(36 + page[0].demos.reduce((total, demo) => total + height(demo), 0) <= 1400);
+  assert.deepEqual(pages.flatMap((page) => page.flatMap((group) => group.demos.map((demo) => demo.id))), demos.map((demo) => demo.id));
+});

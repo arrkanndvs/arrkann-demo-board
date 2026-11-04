@@ -45,3 +45,27 @@ test("a blocker displays its full note while preserving the workflow status", ()
   assert.ok(screen.getByText("AT RISK"));
   assert.ok(screen.getByText("NEXT: COREY"));
 });
+
+test("job notes show their full text below the card without duplicating blockers", () => {
+  const body = "Check the awning operation.\nCustomer requests a walkthrough of the solar controller.";
+  render(<PortraitDemoCard demo={{ ...demo, blocker: "Part on order", notes: [
+    { id: "note-1", type: "note", body },
+    { id: "note-2", type: "note", body: "Install the supplied accessory." },
+    { id: "blocker-1", type: "blocker", body: "Part on order" },
+    { id: "empty", type: "note", body: "  " },
+  ] }} tone="risk" stageLabel="IN DETAIL" dateLabel="NOV 5" timeLabel="12:00 PM" />);
+  const notes = screen.getByRole("note", { name: "Job notes" });
+  assert.ok(notes.textContent?.includes(body));
+  assert.equal(notes.querySelectorAll("li").length, 2);
+  assert.ok(!notes.textContent?.includes("Part on order"));
+  assert.ok(screen.getByRole("note", { name: "At risk" }));
+  assert.ok(screen.getByText("IN DETAIL"));
+});
+
+test("no job notes or blocker-only notes add no empty Job Notes section", () => {
+  const view = render(<PortraitDemoCard demo={demo} tone="in-detail" stageLabel="IN DETAIL" dateLabel="NOV 5" timeLabel="12:00 PM" />);
+  assert.equal(screen.queryByRole("note", { name: "Job notes" }), null);
+  view.rerender(<PortraitDemoCard demo={{ ...demo, notes: [{ id: "blocker", type: "blocker", body: "Part on order" }] }}
+    tone="risk" stageLabel="IN DETAIL" dateLabel="NOV 5" timeLabel="12:00 PM" />);
+  assert.equal(screen.queryByRole("note", { name: "Job notes" }), null);
+});

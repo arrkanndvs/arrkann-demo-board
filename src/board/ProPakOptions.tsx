@@ -1,5 +1,6 @@
 import React from "react";
 import type { DemoRecord, DemoWorkItem } from "../types";
+import { jobNotesForDisplay } from "./JobNotes";
 
 const selectedOptions = (items?: DemoWorkItem[]) => items?.filter((item) => item.category === "protection") ?? [];
 
@@ -20,7 +21,15 @@ export function portraitCardHeight(demo: DemoRecord, baseHeight: number, width: 
   const blockerLines = demo.blocker?.split("\n").reduce((lines, text) =>
     lines + Math.max(1, Math.ceil(text.length * blockerFont * .65 / blockerWidth)), 0) ?? 0;
   const blockerHeight = blockerLines ? Math.max(76, Math.ceil(blockerLines * blockerFont * 1.25) + 44 + (width < 600 ? 32 : 0)) : 0;
-  return Math.max(baseHeight, Math.ceil(workHeight) + (width < 600 ? 120 : 0)) + (demo.sublet ? 44 : 0) + blockerHeight;
+  const notes = jobNotesForDisplay(demo.notes);
+  const noteFont = width < 900 ? 16 : 18;
+  const noteWidth = Math.max(100, width - 140);
+  const notesHeight = notes.length ? 48 + notes.reduce((height, note) => {
+    const lines = note.body.split("\n").reduce((total, text) =>
+      total + Math.max(1, Math.ceil(text.length * noteFont * .65 / noteWidth)), 0);
+    return height + lines * noteFont * 1.3 + 6;
+  }, 0) : 0;
+  return Math.max(baseHeight, Math.ceil(workHeight) + (width < 600 ? 120 : 0)) + (demo.sublet ? 44 : 0) + blockerHeight + Math.ceil(notesHeight);
 }
 
 export function ProPakOptions({ items, compact = false }: { items?: DemoWorkItem[]; compact?: boolean }) {

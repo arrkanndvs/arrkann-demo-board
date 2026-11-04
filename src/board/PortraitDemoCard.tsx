@@ -1,6 +1,7 @@
 import React from "react";
 import type { DemoRecord, WorkStatus } from "../types";
 import { ProPakOptions } from "./ProPakOptions";
+import { JobNotes } from "./JobNotes";
 
 export function workLabel(status: WorkStatus) {
   if (status === "complete") return "✓";
@@ -55,6 +56,7 @@ export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel,
         <span>{demo.sublet.status === "required" ? "NOT SCHEDULED" : demo.sublet.status.toUpperCase()}
           {demo.sublet.scheduledAt && ` · ${demo.sublet.scheduledAt.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase()}`}</span>
       </div>}
+      <JobNotes notes={demo.notes} />
     </article>
   );
 }
