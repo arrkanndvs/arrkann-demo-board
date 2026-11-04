@@ -1,3 +1,4 @@
+import { resolveStaffDealership } from "../../shared/dealershipContext.js";
 import { validateVinSuffix } from "../../shared/vin.js";
 import { detailProgress } from "../../shared/demoWorkflow.js";
 import {
@@ -1086,8 +1087,9 @@ export function StaffPage({
   onSignOut: () => void;
 }) {
   const sectionParam = new URLSearchParams(window.location.search).get("section");
-  const dealershipCode = (new URLSearchParams(window.location.search).get("dealership") || "ACE").toUpperCase();
-  const access = identity.dealerships.find((item) => item.code === dealershipCode) ?? identity.dealerships[0];
+  const requestedCode = new URLSearchParams(window.location.search).get("dealership");
+  const access = resolveStaffDealership(identity.dealerships, requestedCode);
+  const dealershipCode = access?.code ?? requestedCode?.toUpperCase() ?? "";
   const permissions = access?.permissions ?? {
     shop: false,
     updatePdi: false,
@@ -1126,7 +1128,7 @@ export function StaffPage({
           ? "shop"
           : requestedSection;
   const [demos, setDemos] = useState<StaffDemo[]>([]);
-  const [dealershipName, setDealershipName] = useState(access?.name ?? "Calgary East");
+  const [dealershipName, setDealershipName] = useState(access?.name ?? "Dealership unavailable");
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState<"live" | "error">("live");
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1136,8 +1138,9 @@ export function StaffPage({
   ]);
 
   async function reloadDemos() {
+    if (!access) throw new Error("You do not have access to this dealership");
     try {
-      const data = await loadDisplayBootstrap();
+      const data = await loadDisplayBootstrap(dealershipCode, true);
       setDemos(excludeArchivedDemos(data.demos).map(toStaffDemo));
       setDealershipName(data.dealership.name);
       if (data.workCatalog.length > 0) setWorkCatalog(data.workCatalog);
@@ -1154,7 +1157,8 @@ export function StaffPage({
   useEffect(() => {
     let mounted = true;
 
-    loadDisplayBootstrap()
+    if (!access) { setLoading(false); return; }
+    loadDisplayBootstrap(dealershipCode, true)
       .then((data) => {
         if (!mounted) return;
         setDemos(excludeArchivedDemos(data.demos).map(toStaffDemo));
@@ -1321,6 +1325,16 @@ export function StaffPage({
             <small>{dealershipName}</small>
           </span>
         </a>
+        {identity.dealerships.length > 1 && <label className="staff-store-selector">Dealership
+          <select aria-label="Active dealership" value={access?.code ?? ""} onChange={(event) => {
+            const url = new URL(window.location.href);
+            url.searchParams.set("dealership", event.target.value);
+            window.location.assign(url.toString());
+          }}>
+            {!access && <option value="">Select a dealership</option>}
+            {identity.dealerships.map((store) => <option key={store.id} value={store.code}>{store.name}</option>)}
+          </select>
+        </label>}
         <StaffNav section={section} permissions={permissions} dealershipCode={access?.code ?? dealershipCode} />
         <div className="staff-app__identity">
           <span className={source === "live" ? "staff-data-source staff-data-source--live" : "staff-data-source"}>
@@ -1333,7 +1347,9 @@ export function StaffPage({
       </header>
 
       <div className="staff-app__content">
-        {section === "technicians" ? (
+        {!access ? (
+          <div className="staff-empty" role="alert"><strong>You do not have access to this dealership.</strong><p>Open a dealership assigned to your account.</p></div>
+        ) : section === "technicians" ? (
           <TechniciansPage key={access?.code ?? dealershipCode} dealershipCode={access?.code ?? dealershipCode} dealershipName={dealershipName}
             loadTechnicians={loadStaffTechnicians} saveTechnician={saveStaffTechnician} />
         ) : loading ? (

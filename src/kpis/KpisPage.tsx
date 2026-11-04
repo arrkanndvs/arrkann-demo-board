@@ -1,23 +1,24 @@
+import { displayPageHref } from "../../shared/dealershipContext.js";
 import { useEffect, useMemo, useState } from "react";
-import { formatPeriodDate, loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
+import { formatPeriodDate, loadDisplayBootstrap, requestedDealershipCode, type DisplayBootstrap } from "../api/displayApi";
 
-const fallbackKpis = {
-  workDaysInMonth: 21,
-  workDaysRemaining: 2,
-  scheduledTechs: 5.5,
-  averageBillingRate: 145,
+const emptyKpis = {
+  workDaysInMonth: 0,
+  workDaysRemaining: 0,
+  scheduledTechs: 0,
+  averageBillingRate: 0,
   service: {
-    actualGp: 75033,
-    budgetGp: 88963,
+    actualGp: 0,
+    budgetGp: 0,
   },
   parts: {
-    actualGp: 24561,
-    budgetGp: 20542,
+    actualGp: 0,
+    budgetGp: 0,
   },
   shopEfficiency: {
-    periodStart: "Sep 1",
-    periodEnd: "Sep 29",
-    percent: 63,
+    periodStart: "—",
+    periodEnd: "—",
+    percent: 0,
   },
 };
 
@@ -34,6 +35,7 @@ function budgetPercent(actual: number, budget: number) {
 }
 
 export function KpisPage() {
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
@@ -47,10 +49,10 @@ export function KpisPage() {
   });
 
   const kpis = useMemo(() => {
-    if (!displayData?.kpi) return fallbackKpis;
+    if (!displayData?.kpi) return emptyKpis;
 
     return {
-      workDaysInMonth: displayData.kpi.workDaysInMonth ?? fallbackKpis.workDaysInMonth,
+      workDaysInMonth: displayData.kpi.workDaysInMonth ?? emptyKpis.workDaysInMonth,
       workDaysRemaining: displayData.kpi.workDaysRemaining ?? 0,
       scheduledTechs: displayData.kpi.scheduledTechs,
       averageBillingRate: displayData.kpi.averageBillingRate,
@@ -64,7 +66,7 @@ export function KpisPage() {
     };
   }, [displayData]);
 
-  const dealershipName = displayData?.dealership.name.toUpperCase() ?? "CALGARY EAST";
+  const dealershipName = displayData?.dealership.name.toUpperCase() ?? requestedDealershipCode();
   const servicePercent = budgetPercent(kpis.service.actualGp, kpis.service.budgetGp);
   const serviceDifference = kpis.service.actualGp - kpis.service.budgetGp;
   const serviceRemaining = Math.max(0, -serviceDifference);
@@ -85,9 +87,10 @@ export function KpisPage() {
     const refresh = async () => {
       try {
         const data = await loadDisplayBootstrap();
-        if (mounted) setDisplayData(data);
+        if (mounted) { setDisplayData(data); setLoadError(null); }
       } catch (error) {
-        console.error("Unable to refresh KPI data; using local fallback values.", error);
+        console.error("Unable to refresh KPI data.", error);
+        if (mounted) setLoadError("Live KPI data unavailable. Check your connection and retry.");
       }
     };
 
@@ -109,7 +112,7 @@ export function KpisPage() {
   }
 
   function goToBoard() {
-    window.location.assign(`/?view=board&layout=${layout}`);
+    window.location.assign(displayPageHref("board", layout, displayData?.dealership.code ?? requestedDealershipCode()));
   }
 
   useEffect(() => {
@@ -120,8 +123,18 @@ export function KpisPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [layout]);
 
+  if (!displayData?.kpi) return (
+    <main className={`huddle-screen huddle-screen--${layout}`}><div className="staff-empty" role="status">
+      <h1>{dealershipName} · KPIs</h1>
+      <p>{loadError ?? (displayData ? "No published KPIs for this dealership." : "Loading dealership KPIs…")}</p>
+      <button className="staff-primary-button" onClick={() => setRefreshVersion((version) => version + 1)}>Retry KPIs</button>
+      <button className="staff-secondary-button" onClick={goToBoard}>Board</button>
+    </div></main>
+  );
+
   return (
     <main className={`huddle-screen huddle-screen--${layout}`}>
+      {loadError && <p className="display-data-warning" role="status">Data may be stale. Last updated {new Date(displayData.generatedAt).toLocaleString()}. Click KPIs to retry.</p>}
       <header className="board-header">
         <div className="brand-lockup">
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />

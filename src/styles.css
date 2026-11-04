@@ -4899,3 +4899,7 @@ button, input, select { font: inherit; }
 .technicians-active input { width: 18px; height: 18px; }
 .technicians-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 760px) { .technicians-layout { grid-template-columns: 1fr; } }
+
+.staff-store-selector { display: grid; gap: 4px; color: white; font-size: 11px; font-weight: 700; }
+.staff-store-selector select { max-width: 200px; padding: 8px; border-radius: 6px; color: #004851; background: white; }
+.display-data-warning { margin: 0; padding: 10px 20px; background: #FDD26E; color: #004851; font-size: 18px; }
