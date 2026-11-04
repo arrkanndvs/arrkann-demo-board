@@ -4911,3 +4911,4 @@ button, input, select { font: inherit; }
 .settings-nav a { padding: 10px 18px; color: #004851; background: white; border: 1px solid #c6d7d7; border-radius: 8px; text-decoration: none; font-weight: 700; }
 .settings-nav a[aria-current="page"] { background: #004851; color: white; }
 .stores-page select, .stores-page input[type="number"] { width: 100%; padding: 10px; border: 1px solid #c6d7d7; border-radius: 8px; box-sizing: border-box; font: inherit; }
+.staff-app__context { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-width: 0; }

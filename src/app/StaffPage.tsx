@@ -1287,6 +1287,7 @@ export function StaffPage({
   return (
     <main className="staff-app">
       <header className="staff-app__topbar">
+        <div className="staff-app__context">
         <a className="staff-app__brand" href={`/?view=app&section=demos&dealership=${encodeURIComponent(dealershipCode)}`}>
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
           <span>
@@ -1295,6 +1296,7 @@ export function StaffPage({
           </span>
         </a>
         <WorkingDealershipSelector identity={identity} dealershipCode={access?.code ?? ""} />
+        </div>
         <StaffNav section={section} permissions={permissions} dealershipCode={access?.code ?? dealershipCode} />
         <div className="staff-app__identity">
           <span className={source === "live" ? "staff-data-source staff-data-source--live" : "staff-data-source"}>
