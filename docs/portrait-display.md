@@ -22,6 +22,10 @@ Ordinary job notes appear in a full-width Job Notes panel below the card fields.
 Notes retain their text, line breaks and saved order, with wrapping and extra card
 height for longer notes. Blocker notes stay in the AT RISK banner; empty job notes
 and empty note panels are omitted.
+Portrait pagination measures the rendered cards at the live schedule width,
+including actual text wrapping and fonts. Notes too long for one card continue
+on labelled continuation cards with customer/unit/date/status retained. Original
+records are not changed. The display remeasures after data, font or size changes.
 Notices remain in the existing display cycle. No API or database changes are needed.
 
 Validation: the automated suite covers busy-day, day-heading, short-screen and

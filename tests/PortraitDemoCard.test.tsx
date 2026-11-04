@@ -69,3 +69,13 @@ test("no job notes or blocker-only notes add no empty Job Notes section", () => 
     tone="risk" stageLabel="IN DETAIL" dateLabel="NOV 5" timeLabel="12:00 PM" />);
   assert.equal(screen.queryByRole("note", { name: "Job notes" }), null);
 });
+
+test("continuation cards retain identity and workflow status and label continued notes", () => {
+  render(<PortraitDemoCard demo={{ ...demo, notes: [{ id: "part", type: "note", body: "Remaining job instructions." }] }}
+    notesContinuation={1} tone="in-detail" stageLabel="IN DETAIL" dateLabel="NOV 5" timeLabel="12:00 PM" />);
+  assert.ok(screen.getByText("Job Notes (continued)"));
+  assert.ok(screen.getByText("Example customer"));
+  assert.ok(screen.getByText("2026 Synthetic RV"));
+  assert.ok(screen.getByText("IN DETAIL"));
+  assert.ok(screen.getByText("Remaining job instructions."));
+});
