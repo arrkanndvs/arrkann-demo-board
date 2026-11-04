@@ -11,7 +11,7 @@ Visible fields:
 - Customer name, emphasized for distance readability
 - Year / make / model grouped with Stock # and VIN
 - Stock #
-- VIN last 6
+- VIN last 8
 - Demo Tech
 - PDI Tech
 - Service status
@@ -88,7 +88,7 @@ The final time-based At Risk thresholds will be configurable. Current concept:
 - Scheduled: future work not started
 
 ## Privacy
-The TV should display only operationally necessary data. Use VIN last 6 rather than full VIN.
+The TV should display only operationally necessary data. Use VIN last 8 rather than full VIN.
 
 
 ## Display orientation
@@ -114,7 +114,7 @@ The Demo Board gives the customer name its own column and larger type. Year/make
 
 
 ## VIN readability
-VIN last 6 is displayed without a prefix, in bold high-contrast type. The Unit / Stock / VIN group has a visual divider and extra spacing before Demo Tech so technician assignments do not visually run into the stock number.
+VIN last 8 is displayed without a prefix, in bold high-contrast type. The Unit / Stock / VIN group has a visual divider and extra spacing before Demo Tech so technician assignments do not visually run into the stock number.
 
 
 ## Unit identification layout

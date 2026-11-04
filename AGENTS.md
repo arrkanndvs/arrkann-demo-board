@@ -7,7 +7,7 @@ Build a fast, readable internal demo/delivery readiness board for ArrKann RV.
 - TV readability comes first for the /board route.
 - Design around a 40-inch 16:9 1080p display.
 - Keep customer information minimal; never expose phone, address, payment, or other unnecessary personal data.
-- Prefer VIN last 6 over full VIN on display surfaces.
+- Prefer VIN last 8 over full VIN on display surfaces.
 - Keep PDI Tech and Demo Tech separate.
 - Preserve ArrKann brand colors: Night Sky #004851 and Wheat Field #FDD26E.
 - Use the approved ArrKann logo asset in public/arrkann-logo.jpg.

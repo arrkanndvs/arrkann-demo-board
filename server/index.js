@@ -2,6 +2,7 @@ import http from "node:http";
 import { invalidateDisplayOnWrite } from "./displayInvalidation.js";
 import { createReadCache } from "./readCache.js";
 import { noticeImageUrl, prepareNoticeImage, sendNoticeImage } from "./noticeImageResponse.js";
+import { validateVinSuffix } from "../shared/vin.js";
 import { detailProgress, deriveStage } from "../shared/demoWorkflow.js";
 import { syncDetailStatusFromWork } from "./detailWorkflow.js";
 import { permissionsForRole, requireDealershipPermission } from "./permissions.js";
@@ -715,7 +716,6 @@ function validateDemoPayload(body) {
   if (!customer) throw httpError(400, "Customer is required", "CUSTOMER_REQUIRED");
   if (!unit) throw httpError(400, "Unit is required", "UNIT_REQUIRED");
   if (!stockNumber) throw httpError(400, "Stock number is required", "STOCK_REQUIRED");
-  if (vinLast6.length !== 6) throw httpError(400, "VIN Last 6 must contain exactly 6 characters", "INVALID_VIN");
   if (!["not-started", "in-progress", "complete"].includes(pdiStatus)) {
     throw httpError(400, "Invalid PDI status", "INVALID_PDI_STATUS");
   }
@@ -1466,6 +1466,7 @@ const server = http.createServer(async (req, res) => {
       const dealershipCode = typeof body.dealershipCode === "string" ? body.dealershipCode.toUpperCase() : DEFAULT_DEALERSHIP_CODE;
       const access = identity.dealerships.find((item) => item.code === dealershipCode);
       if (!access || !access.permissions.manageDemos) throw httpError(403, "You cannot create Demos for this dealership", "FORBIDDEN");
+      values.vinLast6 = validateVinSuffix(values.vinLast6);
 
       client = await staffPool.connect();
       await client.query("BEGIN");
@@ -1546,6 +1547,7 @@ const server = http.createServer(async (req, res) => {
       await client.query("BEGIN");
       const demo = await loadDemoForWrite(client, demoUpdateMatch[1]);
       requireDealershipPermission(identity, demo.dealership_id, "manageDemos");
+      values.vinLast6 = validateVinSuffix(values.vinLast6, demo.vin_last6);
       const demoTech = await resolveTechnician(client, demo.dealership_id, values.demoTech, values.demoTechEmployeeId, { id: demo.demo_tech_employee_id, name: demo.demo_tech_name_snapshot });
       const pdiTech = await resolveTechnician(client, demo.dealership_id, values.pdiTech, values.pdiTechEmployeeId, { id: demo.pdi_tech_employee_id, name: demo.pdi_tech_name_snapshot });
       await validateProtectionCatalogIds(client, demo.dealership_id, values.protectionCatalogIds);
