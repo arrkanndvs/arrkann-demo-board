@@ -18,6 +18,8 @@ export function permissionsForRole(role, globalRole) {
     manageKpis: manager,
     manageUsers: manager,
     manageTechnicians: manager,
+    manageStoreSettings: manager,
+    manageStores: globalRole === "system-admin",
     manageCorporateNotices: corporate,
     multiDealership: corporate,
   };

@@ -21,7 +21,7 @@ export async function listStoreUsers({ pool, identity, dealershipCode }) {
   );
   return result.rows.map((row) => ({
     id: row.id, displayName: row.display_name, email: row.email,
-    role: row.access_role, active: row.is_active, accountActive: row.account_active,
+    role: row.access_role, globalRole: row.global_role, active: row.is_active, accountActive: row.account_active,
     accountLinked: row.account_linked,
     editable: row.global_role === "user" && row.account_active,
   }));
@@ -79,7 +79,7 @@ export async function saveStoreUser({ pool, identity, dealershipCode, userId, bo
            (auth_user_id IS NOT NULL) AS account_linked FROM app_users WHERE lower(email) = $1 FOR UPDATE`, [email],
       )).rows[0];
     }
-    if (!target || target.global_role !== "user") throw invalid(403, "Corporate accounts are administered centrally");
+    if (!target || target.global_role !== "user") throw invalid(403, "Super User and Corporate accounts are administered centrally");
     if (!target.is_active) throw invalid(409, "This account is disabled company-wide. Contact your administrator.");
     const previous = (await client.query(
       "SELECT access_role, is_active FROM user_dealership_access WHERE user_id = $1 AND dealership_id = $2", [target.id, access.id],

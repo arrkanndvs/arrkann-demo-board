@@ -8,6 +8,7 @@ import { syncDetailStatusFromWork } from "./detailWorkflow.js";
 import { permissionsForRole, requireDealershipPermission } from "./permissions.js";
 import { archiveDemo } from "./demoArchive.js";
 import { listStoreUsers, saveStoreUser } from "./userManagement.js";
+import { listStoreSettings, saveStoreSettings } from "./storeSettings.js";
 import { listTechnicians, saveTechnician, resolveTechnician } from "./technicians.js";
 import { loadDemoForWrite, writeActivity } from "./demoRepository.js";
 import { URL } from "node:url";
@@ -1176,6 +1177,22 @@ const server = http.createServer(async (req, res) => {
       const data = await bootstrapCache.get(code, () => loadBootstrap(code));
       if (!data) throw httpError(404, "Dealership not found", "DEALERSHIP_NOT_FOUND");
       sendJson(res, 200, data);
+    } catch (error) { sendStaffError(res, error); }
+    return;
+  }
+
+  const storeSettingsMatch = /^\/api\/staff\/stores(?:\/([^/]+))?$/.exec(url.pathname);
+  if (storeSettingsMatch && ["GET", "POST", "PATCH"].includes(req.method)) {
+    try {
+      const identity = await requireStaffIdentity(req);
+      if (req.method === "GET" && !storeSettingsMatch[1]) {
+        const stores = await listStoreSettings({ pool: staffPool, identity, dealershipCode: dealershipCodeFromUrl(url) });
+        sendJson(res, 200, { stores });
+      } else if ((req.method === "POST" && !storeSettingsMatch[1]) || (req.method === "PATCH" && storeSettingsMatch[1])) {
+        const body = await readJsonBody(req);
+        const result = await saveStoreSettings({ pool: staffPool, identity, storeId: storeSettingsMatch[1], body });
+        sendJson(res, req.method === "POST" ? 201 : 200, result);
+      } else sendJson(res, 405, { error: "Method not allowed" });
     } catch (error) { sendStaffError(res, error); }
     return;
   }

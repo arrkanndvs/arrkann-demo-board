@@ -26,11 +26,16 @@ an authentication boundary. Staff pages use `/api/staff/bootstrap` with the user
 token. A failed display load shows an unavailable state rather than Calgary sample
 data. Later failures retain the last successful snapshot with a stale warning.
 
-Managers administer their dealership's users on the Users page. Roles and access
+Managers administer their dealership's users on Settings → Users. Roles and access
 status belong to the membership, so disabling one store does not disable another.
 Ordinary staff identities load only active memberships on every authenticated
 request. Corporate privileges remain centrally administered. See [users.md](users.md)
 for account setup and safeguards.
+
+Settings groups Stores, Users and Technicians. Super Users (`system-admin`) have
+an always-visible Working dealership selector and administer all active stores,
+including newly added ones. Store managers remain scoped to their memberships.
+See [settings.md](settings.md) for store lifecycle and display settings.
 
 Tests use separate synthetic Calgary and Edmonton records to execute the actual
 demo/KPI/notice/user-access SQL, check roster filtering, reject foreign employee

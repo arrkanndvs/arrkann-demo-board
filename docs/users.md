@@ -1,6 +1,6 @@
 # Dealership user administration
 
-Managers open Users for the selected dealership. They can approve an ArrKann RV
+Managers open Settings → Users for the selected dealership. They can approve an ArrKann RV
 email address, choose Technician, Admin or Manager, and enable or disable access
 to that dealership. Search matches names and email addresses. The page loads on
 entry and after changes; it does not poll.
@@ -10,6 +10,23 @@ entry and after changes; it does not poll.
 | Technician | Shop progress, PDI, detail, work items, sublets, notes and blockers |
 | Admin | Technician access plus demo, assignment and notice management |
 | Manager | Admin access plus KPI, technician roster and user administration |
+| Super User | Full administration of every active dealership, including stores added later; use the dealership selector to choose a store |
+
+Super User is the staff-facing name for the existing global `system-admin` role.
+The header and any local roster membership show this global access level rather
+than just Manager. Corporate access remains supported. Global access is assigned
+centrally and is not an option in local managers' role dropdowns. A Super User's
+access to a store does not depend on a local membership, so a local membership's
+disabled flag cannot revoke it. Company-wide account disabling still applies.
+
+For an explicitly approved global promotion, apply migration 009 and run
+`db/admin/grant_super_user.sql` with privileged administrative credentials and
+parameters for the verified target UUID/email, requesting actor UUID and reason.
+It only promotes an active, linked account whose ID and email both match. The
+promotion and the global audit entry are atomic; rerunning an already completed
+grant does not create duplicate events. The script contains no account credentials
+and is not exposed by the staff API. Keep deployment-specific account assignments
+out of schema migrations and retain existing local memberships.
 
 Adding a user creates an application approval, not a Neon Auth account. Share the
 store-specific link shown under Account setup. The user creates their own account
