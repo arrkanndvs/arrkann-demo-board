@@ -1,13 +1,14 @@
 import { displayPageHref } from "../../shared/dealershipContext.js";
 import { paginatePortraitGroups } from "./pagination";
-import { ProPakOptions, portraitCardHeight } from "./ProPakOptions";
+import { portraitCardHeight } from "./ProPakOptions";
+import { PortraitDemoCard, workLabel } from "./PortraitDemoCard";
 import type { CSSProperties } from "react";
 import { startVisiblePolling } from "../api/visiblePolling";
 import { BOARD_POLL_INTERVAL_MS, isDisplayPollingTime } from "../api/displayPolling";
 import { subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadDisplayBootstrap, requestedDealershipCode, type DisplayBootstrap } from "../api/displayApi";
-import type { DemoRecord, DemoStage, OverallStatus, NoticeItem, WorkStatus } from "../types";
+import type { DemoRecord, DemoStage, OverallStatus, NoticeItem } from "../types";
 
 const LANDSCAPE_DEMOS_PER_PAGE = 9;
 const FIRST_PAGE_DURATION_MS = 15000;
@@ -21,13 +22,6 @@ type DemoGroup = {
   date: Date;
   demos: DemoRecord[];
 };
-
-function workLabel(status: WorkStatus) {
-  if (status === "complete") return "✓";
-  if (status === "in-progress") return "●";
-  if (status === "na") return "—";
-  return "○";
-}
 
 function overallStatus(demo: DemoRecord): OverallStatus {
   const required = [demo.service, demo.detail, demo.protection].filter((s) => s !== "na");
@@ -315,34 +309,8 @@ function DemoRow({ demo, portrait = false, minHeight }: { demo: DemoRecord; port
   const tone = rowTone(demo);
 
   if (portrait) return (
-    <article className={`portrait-demo-card demo-row-tone--${tone}`} style={{ minHeight }}>
-      <div className="portrait-demo-card__heading">
-        <strong className="portrait-demo-card__customer">{demo.customer}</strong>
-        <strong className="portrait-demo-card__time">{formatTime(demo.scheduledAt)}</strong>
-        <div className={`stage-chip stage-chip--${demo.stage}`}>{stageText(demo.stage, demo.pdiTech)}</div>
-      </div>
-      <strong className="portrait-demo-card__unit">{demo.unit}</strong>
-      <div className="portrait-demo-card__meta">
-        <span>Stk <strong>{demo.stockNumber}</strong></span>
-        <span>VIN# <strong>{demo.vinLast6}</strong></span>
-        <span>Demo Tech: <strong>{demo.demoTech}</strong></span>
-        <span>PDI Tech: <strong>{demo.pdiTech}</strong></span>
-      </div>
-      <div className="portrait-demo-card__work">
-        {([["PDI", demo.service], ["Clean", demo.detail], ["ProPak", demo.protection]] as const).map(([label, value]) => (
-          <span key={label} title={`${label}: ${value}`}><b>{workLabel(value)}</b> {label}</span>
-        ))}
-        <span className="portrait-demo-card__sublet">
-          {demo.sublet ? <>
-            <strong>Sublet: {demo.sublet.type}</strong>
-            <span>{demo.sublet.status === "required" ? "NOT SCHEDULED" : demo.sublet.status.toUpperCase()}
-              {demo.sublet.scheduledAt && ` · ${formatSubletDate(demo.sublet.scheduledAt)}`}</span>
-          </> : "Sublet: —"}
-        </span>
-      </div>
-      <ProPakOptions items={demo.workItems} />
-      {demo.blocker && <div className="portrait-demo-card__blocker">{demo.blocker}</div>}
-    </article>
+    <PortraitDemoCard demo={demo} tone={tone} stageLabel={stageText(demo.stage, demo.pdiTech)}
+      dateLabel={formatNextDemoCalendarDate(demo.scheduledAt)} timeLabel={formatTime(demo.scheduledAt)} minHeight={minHeight} />
   );
 
   return (

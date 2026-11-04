@@ -5070,3 +5070,108 @@ button, input, select { font: inherit; }
   .board-shell--portrait .portrait-demo-card { min-height: 260px; max-height: none; }
   .board-shell--portrait .portrait-demo-card__options ul { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Mirror the four reading zones on the shop's existing demo magnets. */
+.board-shell--portrait .magnet-card {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, .95fr);
+  gap: 10px 14px;
+  align-items: start;
+  border-radius: 4px;
+}
+.board-shell--portrait .magnet-card__customer-work,
+.board-shell--portrait .magnet-card__identifiers,
+.board-shell--portrait .magnet-card__unit-techs,
+.board-shell--portrait .magnet-card__when-stage {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.board-shell--portrait .magnet-card__customer {
+  color: #102f35;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .magnet-card__clean {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #087a81;
+  font-size: clamp(16px, 1.8vw, 21px);
+  font-weight: 800;
+}
+.board-shell--portrait .magnet-task--complete > span:last-child { text-decoration: line-through; }
+.board-shell--portrait .magnet-card__propak-status {
+  color: #087a81;
+  font-size: 16px;
+}
+.board-shell--portrait .magnet-card .portrait-demo-card__options--magnet {
+  display: block;
+  padding: 0;
+  color: #087a81;
+  font-size: 18px;
+}
+.board-shell--portrait .magnet-card .portrait-demo-card__options--magnet ul {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.board-shell--portrait .magnet-card .portrait-demo-card__options--magnet li {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.board-shell--portrait .magnet-card__identifiers {
+  gap: 14px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(0,72,81,.15);
+}
+.board-shell--portrait .magnet-card__stock { font-size: clamp(24px, 2.8vw, 32px); line-height: 1.1; }
+.board-shell--portrait .magnet-card__stock small,
+.board-shell--portrait .magnet-card__vin small { font-size: 13px; font-weight: 700; }
+.board-shell--portrait .magnet-card__vin { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: clamp(17px, 2vw, 23px); }
+.board-shell--portrait .magnet-card__identifiers strong { overflow-wrap: anywhere; }
+.board-shell--portrait .magnet-card__unit {
+  font-size: clamp(20px, 2.5vw, 28px);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .magnet-card__tech {
+  color: #216b9f;
+  font-size: clamp(17px, 1.9vw, 22px);
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .magnet-card__tech small { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.board-shell--portrait .magnet-card__when-stage { text-align: center; gap: 12px; }
+.board-shell--portrait .magnet-card__when-stage time { display: grid; gap: 6px; color: #b32c2c; }
+.board-shell--portrait .magnet-card__date { font-size: clamp(21px, 2.6vw, 30px); }
+.board-shell--portrait .magnet-card__time { font-size: clamp(20px, 2.8vw, 32px); white-space: nowrap; }
+.board-shell--portrait .magnet-card .stage-chip { min-height: 32px; padding: 6px; font-size: clamp(13px, 1.5vw, 17px); }
+.board-shell--portrait .magnet-card__sublet {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(0,72,81,.18);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.board-shell--portrait .magnet-card > .portrait-demo-card__blocker { grid-column: 1 / -1; }
+@media (max-width: 899px) {
+  .board-shell--portrait .magnet-card { gap: 8px 10px; }
+  .board-shell--portrait .magnet-card__identifiers { padding-left: 6px; }
+  .board-shell--portrait .magnet-card .portrait-demo-card__options--magnet { font-size: 15px; }
+  .board-shell--portrait .magnet-card__propak-status { font-size: 14px; }
+  .board-shell--portrait .magnet-card__sublet { font-size: 15px; }
+}
+@media (max-width: 599px) {
+  .board-shell--portrait .magnet-card { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .board-shell--portrait .magnet-card__customer-work { grid-column: 1; grid-row: 1; }
+  .board-shell--portrait .magnet-card__when-stage { grid-column: 2; grid-row: 1; }
+  .board-shell--portrait .magnet-card__identifiers { grid-column: 1; grid-row: 2; padding-left: 0; border-left: 0; }
+  .board-shell--portrait .magnet-card__unit-techs { grid-column: 2; grid-row: 2; }
+}

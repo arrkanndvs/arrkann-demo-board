@@ -1,12 +1,14 @@
 # Portrait TV demo cards
 
-Portrait mode shows up to seven demos per board page, with labelled work indicators,
-larger customer names and times, separate stock/VIN and technician details, and the
-existing stage and row colours. Sparse pages grow the cards up to approximately
+Portrait mode shows up to seven demos per board page in the reading order of the
+shop's existing magnets: customer and work at left, stock/VIN next, then unit and
+technician assignments, with date/time and stage at right. Work text uses teal,
+technician assignments use blue, and the date/time uses red. Completed work has a
+check and a strike-through label. Existing stage and row colours remain. Sparse pages grow the cards up to approximately
 360px tall. Landscape mode keeps its current row rendering and pagination.
 
-Assigned protection work items appear in a ProPak options list beneath the work
-status row. Each option shows its name and completion indicator. Detail tasks and
+Assigned protection work items appear beneath the customer and INT/EXT clean work.
+Each option shows its name and completion indicator. Detail tasks and
 unassigned catalog options are excluded; demos without assigned options add no
 empty list. Pagination and card heights reserve space for the option rows.
 
@@ -17,5 +19,5 @@ Notices remain in the existing display cycle. No API or database changes are nee
 
 Validation: the automated suite covers busy-day, day-heading, short-screen and
 variable-height pagination, assigned-option filtering, individual completion
-indicators, and legacy records without work items. Verify readability on the
+indicators, separate INT/EXT completion, both technician assignments, and legacy records without work items. Verify readability on the
 physical portrait TV after refreshing, particularly with long option names.
