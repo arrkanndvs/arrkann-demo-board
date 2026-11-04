@@ -36,3 +36,12 @@ test("legacy card uses aggregate clean status without inventing ProPak options",
   assert.ok(screen.getByTitle("INT / EXT: complete"));
   assert.equal(screen.queryByRole("list"), null);
 });
+
+test("a blocker displays its full note while preserving the workflow status", () => {
+  const blocker = "Thermostat on order\nConfirm arrival and finish installation before delivery.";
+  render(<PortraitDemoCard demo={{ ...demo, blocker }} tone="risk" stageLabel="NEXT: COREY" dateLabel="NOV 5" timeLabel="12:00 PM" />);
+  const note = screen.getByRole("note", { name: "At risk" });
+  assert.ok(note.textContent?.includes(blocker));
+  assert.ok(screen.getByText("AT RISK"));
+  assert.ok(screen.getByText("NEXT: COREY"));
+});

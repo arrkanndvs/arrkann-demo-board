@@ -41,3 +41,14 @@ test("pagination reserves space for ProPak rows and retains every demo", () => {
   assert.deepEqual(pages.map((page) => page[0].demos.length), [6, 1]);
   assert.deepEqual(pages.flatMap((page) => page.flatMap((group) => group.demos.map((demo) => demo.id))), demos.map((demo) => demo.id));
 });
+
+test("card height reserves space for the full blocker banner, including wrapped and multiline notes", () => {
+  const demo = { customer: "Example" } as DemoRecord;
+  const plain = portraitCardHeight(demo, 184, 1080);
+  const short = portraitCardHeight({ ...demo, blocker: "Thermostat on order" }, 184, 1080);
+  const long = portraitCardHeight({ ...demo, blocker: "Confirm part arrival and finish installation before delivery. ".repeat(8) }, 184, 1080);
+  const multiline = portraitCardHeight({ ...demo, blocker: "First\nSecond\nThird" }, 184, 1080);
+  assert.ok(short >= plain + 64);
+  assert.ok(long > short);
+  assert.ok(multiline > short);
+});

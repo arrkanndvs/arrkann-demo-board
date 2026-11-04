@@ -15,6 +15,9 @@ empty list. Pagination and card heights reserve space for the option rows.
 Pagination measures the available schedule height and accounts for each day heading.
 Shorter screens and pages with blockers may show fewer cards to retain readable
 minimum card sizes. A day can continue on the next page; no demo is discarded.
+Blockers appear in a dark red, full-width AT RISK banner at the top of the card.
+The larger white note text wraps without truncation, and pagination reserves space
+for its lines. The workflow stage remains separately visible on the right.
 Notices remain in the existing display cycle. No API or database changes are needed.
 
 Validation: the automated suite covers busy-day, day-heading, short-screen and

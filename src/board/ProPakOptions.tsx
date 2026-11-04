@@ -15,7 +15,12 @@ export function portraitCardHeight(demo: DemoRecord, baseHeight: number, width: 
   const customerFont = width < 900 ? 26 : 32;
   const customerLines = Math.max(1, Math.ceil((demo.customer?.length ?? 1) * customerFont * .6 / columnWidth));
   const workHeight = customerLines * customerFont * 1.15 + 32 + (options.length ? 24 + optionHeight : 0) + 40;
-  return Math.max(baseHeight, Math.ceil(workHeight) + (width < 600 ? 120 : 0)) + (demo.sublet ? 44 : 0) + (demo.blocker ? 32 : 0);
+  const blockerFont = width < 900 ? 20 : 24;
+  const blockerWidth = Math.max(100, width - (width < 600 ? 100 : 260));
+  const blockerLines = demo.blocker?.split("\n").reduce((lines, text) =>
+    lines + Math.max(1, Math.ceil(text.length * blockerFont * .65 / blockerWidth)), 0) ?? 0;
+  const blockerHeight = blockerLines ? Math.max(76, Math.ceil(blockerLines * blockerFont * 1.25) + 44 + (width < 600 ? 32 : 0)) : 0;
+  return Math.max(baseHeight, Math.ceil(workHeight) + (width < 600 ? 120 : 0)) + (demo.sublet ? 44 : 0) + blockerHeight;
 }
 
 export function ProPakOptions({ items, compact = false }: { items?: DemoWorkItem[]; compact?: boolean }) {
