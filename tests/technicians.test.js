@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { listTechnicians, saveTechnician, resolveTechnician } from "../server/technicians.js";
-import { permissionsForRole } from "../server/permissions.js";
+import { permissionsForRole, requireDealershipPermission } from "../server/permissions.js";
 
 const db = new PGlite();
 const pool = {
@@ -91,4 +91,54 @@ test("employee creation rolls back if its dealership assignment cannot be saved"
   }; } };
   await assert.rejects(save({ displayName: "Rollback technician", active: true }, { pool: failingPool }), /Synthetic assignment failure/);
   assert.equal((await db.query("SELECT count(*)::int AS count FROM employees WHERE display_name='Rollback technician'")).rows[0].count, 0);
+});
+
+test("actual display SQL isolates demos, KPIs and notices; users and rosters are dealership scoped", async () => {
+  const source = await readFile(new URL("../server/index.js", import.meta.url), "utf8");
+  const query = (name) => new RegExp(`const ${name} = await client.query\\(\\s*\x60([\\s\\S]*?)\x60`).exec(source)[1];
+  const locations = [];
+  for (const [code, name] of [["CALTEST", "Synthetic Calgary"], ["EDMTEST", "Synthetic Edmonton"]]) {
+    const id = (await db.query("INSERT INTO dealerships (code,name) VALUES ($1,$2) RETURNING id", [code, name])).rows[0].id;
+    const userId = (await db.query("INSERT INTO app_users (display_name) VALUES ($1) RETURNING id", [name + " manager"])).rows[0].id;
+    await db.query("INSERT INTO user_dealership_access (user_id,dealership_id,access_role) VALUES ($1,$2,'manager')", [userId,id]);
+    const identity = { id: userId, dealerships: [{ id, code, permissions: permissionsForRole("manager", "user") }] };
+    const tech = await saveTechnician({ pool, identity, dealershipCode: code, body: { displayName: name + " tech", active: true } });
+    const demoId = (await db.query(`INSERT INTO demo_records (dealership_id,scheduled_at,customer_name,unit_description,stock_number,vin_last6)
+      VALUES ($1,now() + interval '1 day',$2,'Synthetic RV','TEST','123456') RETURNING id`, [id, name])).rows[0].id;
+    const kpiId = (await db.query("INSERT INTO kpi_periods (dealership_id,period_start,period_end,status) VALUES ($1,current_date,current_date,'published') RETURNING id", [id])).rows[0].id;
+    const noticeId = (await db.query("INSERT INTO notices (dealership_id,start_date,end_date,title,rich_text_html) VALUES ($1,current_date,current_date,$2,'Test') RETURNING id", [id,name])).rows[0].id;
+    locations.push({ id, code, identity, userId, techId: tech.id, demoId, kpiId, noticeId });
+  }
+  const corporate = (await db.query("INSERT INTO notices (audience_scope,start_date,end_date,title,rich_text_html) VALUES ('corporate',current_date,current_date,'Corporate test','Test') RETURNING id")).rows[0].id;
+  const targeted = (await db.query("INSERT INTO notices (audience_scope,start_date,end_date,title,rich_text_html) VALUES ('selected',current_date,current_date,'Edmonton only','Test') RETURNING id")).rows[0].id;
+  await db.query("INSERT INTO notice_dealership_targets (notice_id,dealership_id) VALUES ($1,$2)", [targeted,locations[1].id]);
+  for (const [index, location] of locations.entries()) {
+    const foreign = locations[1-index];
+    const params = [location.id,"America/Edmonton"];
+    assert.deepEqual((await db.query(query("demoResult"), params)).rows.map((row) => row.id), [location.demoId]);
+    assert.deepEqual((await db.query(query("kpiResult"), [location.id])).rows.map((row) => row.id), [location.kpiId]);
+    const notices = (await db.query(query("noticeResult"), params)).rows.map((row) => row.id);
+    assert.ok(notices.includes(location.noticeId)); assert.ok(notices.includes(corporate));
+    assert.ok(!notices.includes(foreign.noticeId));
+    assert.equal(notices.includes(targeted), index === 1);
+    const roster = await listTechnicians({ pool, identity: location.identity, dealershipCode: location.code });
+    assert.deepEqual(roster.map((tech) => tech.id), [location.techId]);
+    await assert.rejects(resolveTechnician(pool, location.id, "Foreign tech", foreign.techId), { status: 400 });
+    for (const permission of ["shop","manageDemos","manageTechnicians","manageNotices","manageKpis","manageUsers"]) {
+      assert.throws(() => requireDealershipPermission(location.identity, foreign.id, permission), { status: 403 });
+    }
+    const membershipQuery = /`(SELECT d\.id AS dealership_id, d\.code, d\.name, uda\.access_role[\s\S]*?)`/.exec(source)[1];
+    assert.deepEqual((await db.query(membershipQuery, [location.userId])).rows.map((row) => row.dealership_id), [location.id]);
+  }
+});
+
+test("the same technician name at two stores has separate IDs and independent active status", async () => {
+  const local = await save({ displayName: "Same named technician", active: true });
+  const foreign = await saveTechnician({ pool, identity: identity("manager", other), dealershipCode: "OTHER", body: { displayName: "Same named technician", active: true } });
+  assert.notEqual(local.id, foreign.id);
+  assert.equal((await resolveTechnician(pool, store, "Same named technician", null)).id, local.id);
+  assert.equal((await resolveTechnician(pool, other, "Same named technician", null)).id, foreign.id);
+  await save({ displayName: "Same named technician", active: false }, { technicianId: local.id });
+  await assert.rejects(resolveTechnician(pool, store, "Same named technician", local.id), { status: 400 });
+  assert.equal((await resolveTechnician(pool, other, "Same named technician", foreign.id)).id, foreign.id);
 });

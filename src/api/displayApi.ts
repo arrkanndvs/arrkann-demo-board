@@ -1,4 +1,6 @@
+import { getAuthJwtToken } from "../auth/authClient";
 import type { DemoRecord, NoticeItem } from "../types";
+import { assertDealershipPayload } from "../../shared/dealershipContext.js";
 
 export interface DisplayWorkCatalogItem {
   id: string;
@@ -70,16 +72,18 @@ function apiBaseUrl() {
   return value.replace(/\/$/, "");
 }
 
-function dealershipCode() {
+export function requestedDealershipCode() {
   const queryCode = new URLSearchParams(window.location.search).get("dealership");
   const configuredCode = import.meta.env.VITE_DEALERSHIP_CODE as string | undefined;
   return (queryCode || configuredCode || "ACE").toUpperCase();
 }
 
-export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
+export async function loadDisplayBootstrap(selectedCode = requestedDealershipCode(), staff = false): Promise<DisplayBootstrap> {
+  const token = staff ? await getAuthJwtToken() : null;
+  if (staff && !token) throw new Error("Your Demo Board sign-in has expired. Please sign in again.");
   const response = await fetch(
-    `${apiBaseUrl()}/api/display/bootstrap?dealership=${encodeURIComponent(dealershipCode())}`,
-    { cache: "no-store" },
+    `${apiBaseUrl()}/api/${staff ? "staff" : "display"}/bootstrap?dealership=${encodeURIComponent(selectedCode)}`,
+    { cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : undefined },
   );
 
   if (!response.ok) {
@@ -119,6 +123,7 @@ export async function loadDisplayBootstrap(): Promise<DisplayBootstrap> {
     }>;
   };
 
+  assertDealershipPayload(payload, selectedCode);
   return {
     ...payload,
     demos: payload.demos.map((demo) => ({

@@ -1,10 +1,9 @@
+import { displayPageHref } from "../../shared/dealershipContext.js";
 import { startVisiblePolling } from "../api/visiblePolling";
 import { BOARD_POLL_INTERVAL_MS, isDisplayPollingTime } from "../api/displayPolling";
 import { subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { loadDisplayBootstrap, type DisplayBootstrap } from "../api/displayApi";
-import { mockDemos } from "../data/mockDemos";
-import { mockNoticeItems } from "../data/mockNotices";
+import { loadDisplayBootstrap, requestedDealershipCode, type DisplayBootstrap } from "../api/displayApi";
 import type { DemoRecord, DemoStage, OverallStatus, NoticeItem, WorkStatus } from "../types";
 
 const LANDSCAPE_DEMOS_PER_PAGE = 9;
@@ -355,6 +354,7 @@ function DemoRow({ demo }: { demo: DemoRecord }) {
 }
 
 export function BoardPage() {
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
@@ -369,9 +369,9 @@ export function BoardPage() {
 
   const todayStart = startOfToday();
   const now = new Date();
-  const demos = displayData?.demos ?? mockDemos;
-  const noticeItems = displayData?.notices ?? mockNoticeItems;
-  const dealershipName = displayData?.dealership.name.toUpperCase() ?? "CALGARY EAST";
+  const demos = displayData?.demos ?? [];
+  const noticeItems = displayData?.notices ?? [];
+  const dealershipName = displayData?.dealership.name.toUpperCase() ?? requestedDealershipCode();
   const firstPageDurationMs = (displayData?.settings.boardFirstPageSeconds ?? FIRST_PAGE_DURATION_MS / 1000) * 1000;
   const otherPageDurationMs = (displayData?.settings.boardOtherPageSeconds ?? OTHER_PAGE_DURATION_MS / 1000) * 1000;
   const defaultNoticeDurationMs = (displayData?.settings.noticeDisplaySeconds ?? NOTICE_DURATION_MS / 1000) * 1000;
@@ -421,9 +421,10 @@ export function BoardPage() {
       if (document.visibilityState === "hidden") return;
       try {
         const data = await loadDisplayBootstrap();
-        if (mounted) setDisplayData({ ...data, demos: excludeArchivedDemos(data.demos) });
+        if (mounted) { setDisplayData({ ...data, demos: excludeArchivedDemos(data.demos) }); setLoadError(null); }
       } catch (error) {
-        console.error("Unable to refresh display data; using local fallback data.", error);
+        console.error("Unable to refresh display data.", error);
+        if (mounted) setLoadError("Live data unavailable. Check your connection and retry.");
       }
     };
 
@@ -452,7 +453,7 @@ export function BoardPage() {
   }
 
   function goToKpis() {
-    window.location.assign(`/?view=kpis&layout=${layout}`);
+    window.location.assign(displayPageHref("kpis", layout, displayData?.dealership.code ?? requestedDealershipCode()));
   }
 
   useEffect(() => {
@@ -483,8 +484,17 @@ export function BoardPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [layout]);
 
+  if (!displayData) return (
+    <main className={`board-shell board-shell--${layout}`}><div className="staff-empty" role="status">
+      <h1>{requestedDealershipCode()} · Demo Board</h1>
+      <p>{loadError ?? "Loading dealership data…"}</p>
+      {loadError && <button className="staff-primary-button" onClick={() => window.location.reload()}>Retry</button>}
+    </div></main>
+  );
+
   return (
     <main className={`board-shell board-shell--${layout}`}>
+      {loadError && <p className="display-data-warning" role="status">Data may be stale. Last updated {new Date(displayData.generatedAt).toLocaleString()}. <button onClick={() => window.location.reload()}>Retry</button></p>}
       <header className="board-header">
         <div className="brand-lockup">
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />

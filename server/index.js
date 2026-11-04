@@ -1165,6 +1165,19 @@ const server = http.createServer(async (req, res) => {
   }
 
 
+  if (req.method === "GET" && url.pathname === "/api/staff/bootstrap") {
+    try {
+      const identity = await requireStaffIdentity(req);
+      const code = dealershipCodeFromUrl(url);
+      const access = identity.dealerships.find((item) => item.code === code);
+      if (!access || !access.permissions.shop) throw httpError(403, "You do not have access to this dealership", "FORBIDDEN");
+      const data = await bootstrapCache.get(code, () => loadBootstrap(code));
+      if (!data) throw httpError(404, "Dealership not found", "DEALERSHIP_NOT_FOUND");
+      sendJson(res, 200, data);
+    } catch (error) { sendStaffError(res, error); }
+    return;
+  }
+
   const technicianMatch = /^\/api\/staff\/technicians(?:\/([^/]+))?$/.exec(url.pathname);
   if (technicianMatch && ["GET", "POST", "PATCH"].includes(req.method)) {
     try {

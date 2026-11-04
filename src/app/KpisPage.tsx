@@ -1,3 +1,4 @@
+import { displayPageHref } from "../../shared/dealershipContext.js";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   createKpiPeriod,
@@ -222,7 +223,7 @@ export function KpisPage({
           <p>Prepare monthly Fixed Operations results, save them as a draft, then publish them to the KPI display.</p>
         </div>
         <div className="kpi-admin__title-actions">
-          <a className="kpi-admin__display-link" href="/?view=kpis&layout=landscape">Open KPI Display</a>
+          <a className="kpi-admin__display-link" href={displayPageHref("kpis", "landscape", dealershipCode)}>Open KPI Display</a>
           <button type="button" className="staff-primary-button" onClick={() => {
             setSaveError(null);
             setDraft(newKpiDraft());
