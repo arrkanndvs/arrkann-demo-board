@@ -106,11 +106,11 @@ test("actual display SQL isolates demos, KPIs and notices; users and rosters are
     const demoId = (await db.query(`INSERT INTO demo_records (dealership_id,scheduled_at,customer_name,unit_description,stock_number,vin_last6)
       VALUES ($1,now() + interval '1 day',$2,'Synthetic RV','TEST','123456') RETURNING id`, [id, name])).rows[0].id;
     const kpiId = (await db.query("INSERT INTO kpi_periods (dealership_id,period_start,period_end,status) VALUES ($1,current_date,current_date,'published') RETURNING id", [id])).rows[0].id;
-    const noticeId = (await db.query("INSERT INTO notices (dealership_id,start_date,end_date,title,rich_text_html) VALUES ($1,current_date,current_date,$2,'Test') RETURNING id", [id,name])).rows[0].id;
+    const noticeId = (await db.query("INSERT INTO notices (dealership_id,start_date,end_date,title,rich_text_html) VALUES ($1,current_date - 1,current_date + 1,$2,'Test') RETURNING id", [id,name])).rows[0].id;
     locations.push({ id, code, identity, userId, techId: tech.id, demoId, kpiId, noticeId });
   }
-  const corporate = (await db.query("INSERT INTO notices (audience_scope,start_date,end_date,title,rich_text_html) VALUES ('corporate',current_date,current_date,'Corporate test','Test') RETURNING id")).rows[0].id;
-  const targeted = (await db.query("INSERT INTO notices (audience_scope,start_date,end_date,title,rich_text_html) VALUES ('selected',current_date,current_date,'Edmonton only','Test') RETURNING id")).rows[0].id;
+  const corporate = (await db.query("INSERT INTO notices (audience_scope,start_date,end_date,title,rich_text_html) VALUES ('corporate',current_date - 1,current_date + 1,'Corporate test','Test') RETURNING id")).rows[0].id;
+  const targeted = (await db.query("INSERT INTO notices (audience_scope,start_date,end_date,title,rich_text_html) VALUES ('selected',current_date - 1,current_date + 1,'Edmonton only','Test') RETURNING id")).rows[0].id;
   await db.query("INSERT INTO notice_dealership_targets (notice_id,dealership_id) VALUES ($1,$2)", [targeted,locations[1].id]);
   for (const [index, location] of locations.entries()) {
     const foreign = locations[1-index];
