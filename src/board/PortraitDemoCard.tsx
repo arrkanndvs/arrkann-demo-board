@@ -20,7 +20,11 @@ export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel,
     </span>
   );
   return (
-    <article className={`portrait-demo-card magnet-card demo-row-tone--${tone}`} style={{ minHeight }}>
+    <article className={`portrait-demo-card magnet-card${demo.blocker ? " magnet-card--blocked" : ""} demo-row-tone--${tone}`} style={{ minHeight }}>
+      {demo.blocker && <div className="magnet-card__blocker" role="note" aria-label="At risk">
+        <strong>AT RISK</strong>
+        <span>{demo.blocker}</span>
+      </div>}
       <div className="magnet-card__customer-work">
         <strong className="magnet-card__customer">{demo.customer}</strong>
         <div className="magnet-card__clean" aria-label="Clean status">
@@ -51,7 +55,6 @@ export function PortraitDemoCard({ demo, tone, stageLabel, timeLabel, dateLabel,
         <span>{demo.sublet.status === "required" ? "NOT SCHEDULED" : demo.sublet.status.toUpperCase()}
           {demo.sublet.scheduledAt && ` · ${demo.sublet.scheduledAt.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase()}`}</span>
       </div>}
-      {demo.blocker && <div className="portrait-demo-card__blocker">{demo.blocker}</div>}
     </article>
   );
 }

@@ -5160,13 +5160,43 @@ button, input, select { font: inherit; }
   font-size: 17px;
   overflow-wrap: anywhere;
 }
-.board-shell--portrait .magnet-card > .portrait-demo-card__blocker { grid-column: 1 / -1; }
+.board-shell--portrait .magnet-card__blocker {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid #7f1712;
+  border-radius: 5px;
+  background: #a3251d;
+  color: #fff;
+  line-height: 1.25;
+}
+.board-shell--portrait .magnet-card__blocker > strong {
+  padding: 4px 8px;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 4px;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.board-shell--portrait .magnet-card__blocker > span {
+  min-width: 0;
+  font-size: 24px;
+  font-weight: 800;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 899px) {
   .board-shell--portrait .magnet-card { gap: 8px 10px; }
   .board-shell--portrait .magnet-card__identifiers { padding-left: 6px; }
   .board-shell--portrait .magnet-card .portrait-demo-card__options--magnet { font-size: 15px; }
   .board-shell--portrait .magnet-card__propak-status { font-size: 14px; }
   .board-shell--portrait .magnet-card__sublet { font-size: 15px; }
+  .board-shell--portrait .magnet-card__blocker > span { font-size: 20px; }
 }
 @media (max-width: 599px) {
   .board-shell--portrait .magnet-card { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
@@ -5174,4 +5204,10 @@ button, input, select { font: inherit; }
   .board-shell--portrait .magnet-card__when-stage { grid-column: 2; grid-row: 1; }
   .board-shell--portrait .magnet-card__identifiers { grid-column: 1; grid-row: 2; padding-left: 0; border-left: 0; }
   .board-shell--portrait .magnet-card__unit-techs { grid-column: 2; grid-row: 2; }
+  .board-shell--portrait .magnet-card__blocker { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .board-shell--portrait .magnet-card__blocker > strong { justify-self: start; }
+  .board-shell--portrait .magnet-card--blocked .magnet-card__customer-work,
+  .board-shell--portrait .magnet-card--blocked .magnet-card__when-stage { grid-row: 2; }
+  .board-shell--portrait .magnet-card--blocked .magnet-card__identifiers,
+  .board-shell--portrait .magnet-card--blocked .magnet-card__unit-techs { grid-row: 3; }
 }
