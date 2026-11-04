@@ -1,5 +1,6 @@
 import { displayPageHref } from "../../shared/dealershipContext.js";
 import { paginatePortraitGroups } from "./pagination";
+import { ProPakOptions, portraitCardHeight } from "./ProPakOptions";
 import type { CSSProperties } from "react";
 import { startVisiblePolling } from "../api/visiblePolling";
 import { BOARD_POLL_INTERVAL_MS, isDisplayPollingTime } from "../api/displayPolling";
@@ -309,12 +310,12 @@ function NoticeSlide({
   );
 }
 
-function DemoRow({ demo, portrait = false }: { demo: DemoRecord; portrait?: boolean }) {
+function DemoRow({ demo, portrait = false, minHeight }: { demo: DemoRecord; portrait?: boolean; minHeight?: number }) {
   const status = overallStatus(demo);
   const tone = rowTone(demo);
 
   if (portrait) return (
-    <article className={`portrait-demo-card demo-row-tone--${tone}`}>
+    <article className={`portrait-demo-card demo-row-tone--${tone}`} style={{ minHeight }}>
       <div className="portrait-demo-card__heading">
         <strong className="portrait-demo-card__customer">{demo.customer}</strong>
         <strong className="portrait-demo-card__time">{formatTime(demo.scheduledAt)}</strong>
@@ -339,6 +340,7 @@ function DemoRow({ demo, portrait = false }: { demo: DemoRecord; portrait?: bool
           </> : "Sublet: —"}
         </span>
       </div>
+      <ProPakOptions items={demo.workItems} />
       {demo.blocker && <div className="portrait-demo-card__blocker">{demo.blocker}</div>}
     </article>
   );
@@ -389,7 +391,7 @@ export function BoardPage() {
   const [pageIndex, setPageIndex] = useState(0);
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const scheduleRef = useRef<HTMLElement>(null);
-  const [portraitSpace, setPortraitSpace] = useState({ height: 1600, cardHeight: 184 });
+  const [portraitSpace, setPortraitSpace] = useState({ height: 1600, cardHeight: 184, width: window.innerWidth });
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
     if (requestedLayout === "portrait" || requestedLayout === "landscape") return requestedLayout;
@@ -417,8 +419,9 @@ export function BoardPage() {
   );
 
   const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
+  const cardHeight = (demo: DemoRecord) => portraitCardHeight(demo, portraitSpace.cardHeight, portraitSpace.width);
   const pages = useMemo(() => layout === "portrait"
-    ? paginatePortraitGroups(groups, portraitSpace.height, portraitSpace.cardHeight + (upcoming.some((demo) => demo.blocker) ? 32 : 0))
+    ? paginatePortraitGroups(groups, portraitSpace.height, portraitSpace.cardHeight, cardHeight)
     : paginateGroups(groups, LANDSCAPE_DEMOS_PER_PAGE), [groups, layout, portraitSpace]);
   const activeNotices = useMemo(
     () => noticeItems.filter((item) => isNoticeActive(item, todayStart)),
@@ -454,8 +457,9 @@ export function BoardPage() {
     const measure = () => {
       const height = Math.max(0, schedule.clientHeight - 48);
       const cardHeight = window.innerWidth < 600 ? 268 : window.innerWidth >= 900 ? 184 : 156;
-      setPortraitSpace((current) => current.height === height && current.cardHeight === cardHeight
-        ? current : { height, cardHeight });
+      const width = window.innerWidth;
+      setPortraitSpace((current) => current.height === height && current.cardHeight === cardHeight && current.width === width
+        ? current : { height, cardHeight, width });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(schedule);
@@ -648,8 +652,8 @@ export function BoardPage() {
           </div>
 
           <div className="weekly-rows" style={layout === "portrait" ? {
-            gridTemplateRows: activePage.flatMap((group) => ["28px", ...group.demos.map(() => "minmax(0, 1fr)")]).join(" "),
-            maxHeight: pageDemoCount * 368 + activePage.length * 36,
+            gridTemplateRows: activePage.flatMap((group) => ["28px", ...group.demos.map((demo) => `minmax(${cardHeight(demo) - 8}px, ${cardHeight(demo)}fr)`)]).join(" "),
+            maxHeight: activePage.reduce((total, group) => total + 36 + group.demos.reduce((sum, demo) => sum + Math.max(368, cardHeight(demo)), 0), 0),
           } as CSSProperties : undefined}>
             {activePage.map((group) => (
               <div className="day-group" key={group.key}>
@@ -657,7 +661,7 @@ export function BoardPage() {
                   <strong>{formatDay(group.date)}</strong>
                   <span>{group.demos.length} demo{group.demos.length === 1 ? "" : "s"}</span>
                 </div>
-                {group.demos.map((demo) => <DemoRow key={demo.id} demo={demo} portrait={layout === "portrait"} />)}
+                {group.demos.map((demo) => <DemoRow key={demo.id} demo={demo} portrait={layout === "portrait"} minHeight={layout === "portrait" ? cardHeight(demo) - 8 : undefined} />)}
               </div>
             ))}
           </div>
@@ -693,4 +697,3 @@ export function BoardPage() {
     </main>
   );
 }
-
