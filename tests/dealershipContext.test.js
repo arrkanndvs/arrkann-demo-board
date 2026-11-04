@@ -12,7 +12,7 @@ test("explicit staff dealership selection cannot fall back to a different author
   assert.equal(resolveStaffDealership([], null), null);
 });
 test("Board and KPI navigation retain the dealership and orientation", () => {
-  for (const code of ["ACE", "EDM"]) for (const view of ["board", "kpis"]) for (const layout of ["landscape", "portrait"]) {
+  for (const code of ["ACE", "ATW", "EDM"]) for (const view of ["board", "kpis"]) for (const layout of ["landscape", "portrait"]) {
     const url = new URL(displayPageHref(view, layout, code), "https://example.invalid");
     assert.equal(url.searchParams.get("dealership"), code);
     assert.equal(url.searchParams.get("view"), view);
