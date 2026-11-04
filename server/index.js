@@ -11,6 +11,7 @@ import { listStoreUsers, saveStoreUser } from "./userManagement.js";
 import { listStoreSettings, saveStoreSettings } from "./storeSettings.js";
 import { listTechnicians, saveTechnician, resolveTechnician } from "./technicians.js";
 import { loadDemoForWrite, writeActivity } from "./demoRepository.js";
+import { validateNoteIdsToRemove, removeDemoNotes } from "./demoNotes.js";
 import { URL } from "node:url";
 import pg from "pg";
 import sanitizeHtml from "sanitize-html";
@@ -734,6 +735,7 @@ function validateDemoPayload(body) {
     protectionCatalogIds: Array.isArray(body.protectionCatalogIds) ? body.protectionCatalogIds : [],
     sublet: body.sublet && typeof body.sublet === "object" ? body.sublet : null,
     notesToAdd: Array.isArray(body.notesToAdd) ? body.notesToAdd : [],
+    notesToRemove: validateNoteIdsToRemove(body.notesToRemove),
   };
 }
 
@@ -1512,6 +1514,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const values = validateDemoPayload(body);
       const dealershipCode = typeof body.dealershipCode === "string" ? body.dealershipCode.toUpperCase() : DEFAULT_DEALERSHIP_CODE;
+      if (values.notesToRemove.length) throw httpError(400, "New Demos have no saved notes to remove", "INVALID_NOTE_IDS");
       const access = identity.dealerships.find((item) => item.code === dealershipCode);
       if (!access || !access.permissions.manageDemos) throw httpError(403, "You cannot create Demos for this dealership", "FORBIDDEN");
       values.vinLast6 = validateVinSuffix(values.vinLast6);
@@ -1638,6 +1641,7 @@ const server = http.createServer(async (req, res) => {
       await syncDetailStatusFromWork(client, demo.id, identity.id);
       await saveSubletFromAdmin(client, demo.id, identity.id, values.sublet);
       await insertNotes(client, demo.id, identity.id, values.notesToAdd);
+      await removeDemoNotes(client, demo.id, identity.id, values.notesToRemove);
       await writeActivity(client, demo.id, identity.id, "demo-updated", null, null, values.customer);
       await client.query("COMMIT");
       sendJson(res, 200, { ok: true, id: demo.id });

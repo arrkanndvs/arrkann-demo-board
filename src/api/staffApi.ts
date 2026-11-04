@@ -141,6 +141,7 @@ export interface SaveDemoPayload {
     type: StaffNoteKind;
     body: string;
   }>;
+  notesToRemove?: string[];
 }
 
 export async function createDemo(payload: SaveDemoPayload) {
