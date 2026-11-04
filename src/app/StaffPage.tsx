@@ -36,6 +36,8 @@ import { staffAccessLabel } from "../../shared/staffRoles.js";
 import { resolveSettingsTab } from "../../shared/settingsNavigation.js";
 import { StaffNav, WorkingDealershipSelector, ShopPageHeader } from "./StaffNavigation";
 import { TechnicianSelect } from "./TechnicianSelect";
+import { NoteDeleteButton } from "./NoteDeleteButton";
+import { withoutActiveNote, withoutDraftNote } from "./demoNoteState";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
 type NoteKind = "note" | "blocker";
@@ -113,6 +115,7 @@ interface DemoDraft {
   subletStatus: SubletStatus;
   subletScheduledDate: string;
   notes: StaffNote[];
+  noteIdsToRemove: string[];
 }
 
 const pdiOptions: PdiStatus[] = ["not-started", "in-progress", "complete"];
@@ -287,6 +290,7 @@ function emptyDraft(
     subletStatus: "required",
     subletScheduledDate: "",
     notes: [],
+    noteIdsToRemove: [],
   };
 }
 
@@ -308,6 +312,7 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
     subletStatus: demo.sublet?.status ?? "required",
     subletScheduledDate: toDateInputValue(demo.sublet?.scheduledAt),
     notes: demo.notes.map((note) => ({ ...note })),
+    noteIdsToRemove: [],
   };
 }
 
@@ -578,19 +583,16 @@ function ShopPage({
                     <div className="shop-note shop-note--blocker" key={note.id}>
                       <strong>BLOCKER / AT RISK</strong>
                       <span>{note.body}</span>
-                      <button
-                        type="button"
-                        className="shop-note__resolve"
-                        onClick={() => void onResolveNote(demo.id, note.id)}
-                      >
-                        Resolve
-                      </button>
+                      <NoteDeleteButton label={`Delete blocker: ${note.body}`}
+                        onDelete={() => onResolveNote(demo.id, note.id)} />
                     </div>
                   ))}
                   {notes.map((note) => (
                     <div className="shop-note" key={note.id}>
                       <strong>JOB NOTE</strong>
                       <span>{note.body}</span>
+                      <NoteDeleteButton label={`Delete job note: ${note.body}`}
+                        onDelete={() => onResolveNote(demo.id, note.id)} />
                     </div>
                   ))}
                 </div>
@@ -759,6 +761,7 @@ function DemoManagementPage({
           }
         : null,
       notesToAdd,
+      notesToRemove: draft.noteIdsToRemove,
     };
 
     setSaving(true);
@@ -997,10 +1000,15 @@ function DemoManagementPage({
                     <div className={note.kind === "blocker" ? "admin-note admin-note--blocker" : "admin-note"} key={note.id}>
                       <strong>{note.kind === "blocker" ? "BLOCKER / AT RISK" : "JOB NOTE"}</strong>
                       <span>{note.body}</span>
+                      <NoteDeleteButton label={`Delete ${note.kind === "blocker" ? "blocker" : "job note"}: ${note.body}`}
+                        disabled={saving} onDelete={() => setDraft(current => current && withoutDraftNote(current, note.id))} />
                     </div>
                   ))}
                 </div>
                 <div className="admin-note-composer">
+                  {draft.noteIdsToRemove.length > 0 && <p className="admin-note-removal-hint" role="status">
+                    {draft.noteIdsToRemove.length} note(s) will be deleted when you save changes. Cancel keeps them.
+                  </p>}
                   <div className="shop-note-composer__kind">
                     <button type="button" className={noteKind === "note" ? "is-active" : ""} onClick={() => setNoteKind("note")}>Job Note</button>
                     <button type="button" className={noteKind === "blocker" ? "is-active is-blocker" : ""} onClick={() => setNoteKind("blocker")}>Blocker / At Risk</button>
@@ -1258,23 +1266,13 @@ export function StaffPage({
   }
 
   async function persistResolveNote(demoId: string, noteId: string) {
-    const target = demos.find((demo) => demo.id === demoId)?.notes.find((note) => note.id === noteId);
-    updateDemoLocal(demoId, (demo) => {
-      const remaining = demo.notes.filter((note) => note.id !== noteId);
-      const activeBlocker = [...remaining].reverse().find((note) => note.kind === "blocker");
-      return {
-        ...demo,
-        notes: remaining,
-        blocker: activeBlocker?.body,
-      };
-    });
-
     try {
       await resolveDemoNote(demoId, noteId);
     } catch (error) {
       await recoverFromWriteError(error);
-      if (target) throw error;
+      throw error;
     }
+    updateDemoLocal(demoId, (demo) => withoutActiveNote(demo, noteId));
   }
 
   return (
