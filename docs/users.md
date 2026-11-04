@@ -40,3 +40,11 @@ Synthetic database and component tests cover store isolation, existing account
 reuse, role and status updates, stale actor permissions, lockout protection,
 rollback on audit failure, and the manager form. They do not provision real Auth
 accounts or change dealership users.
+
+Deployment follow-up: the existing live `demo_board_api` and `demo_board_staff`
+roles inherit `neon_superuser`, beyond the explicit grants tested here. The API
+enforces user roles and dealership scope, but these database credentials are not
+a least-privilege boundary. Audit their required grants and remove that inherited
+role in a separate coordinated hardening change; changing it without checking all
+application queries could disrupt the board. The user screen does not expose
+database credentials or allow arbitrary SQL.

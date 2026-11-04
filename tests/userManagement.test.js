@@ -106,7 +106,7 @@ test("invalid input is rejected and an audit failure rolls back the account and 
   assert.equal((await db.query("SELECT count(*)::int AS count FROM app_users WHERE email='rollback@arrkannrv.com'")).rows[0].count, 0);
 });
 
-test("the deployed staff database role can administer memberships without setting global privileges", async () => {
+test("migration grants support membership administration without granting global privileges", async () => {
   await db.exec("SET ROLE demo_board_staff");
   try {
     const added = await save(user("Staff Role Grant"));
