@@ -125,6 +125,8 @@ export interface SaveDemoPayload {
   stockNumber: string;
   vinLast6: string;
   demoTech: string;
+  demoTechEmployeeId?: string | null;
+  pdiTechEmployeeId?: string | null;
   pdiTech: string;
   pdiStatus: StaffPdiStatus;
   protectionCatalogIds: string[];
@@ -356,5 +358,25 @@ export async function updateKpiPeriod(kpiId: string, payload: SaveKpiPayload) {
       method: "PATCH",
       body: JSON.stringify(payload),
     },
+  );
+}
+
+export interface StaffTechnician {
+  id: string;
+  displayName: string;
+  active: boolean;
+  shared: boolean;
+}
+
+export async function loadStaffTechnicians(dealershipCode: string) {
+  return staffRequest<{ technicians: StaffTechnician[] }>(
+    `/api/staff/technicians?dealership=${encodeURIComponent(dealershipCode)}`, { method: "GET" },
+  );
+}
+
+export async function saveStaffTechnician(dealershipCode: string, technician: { id?: string; displayName: string; active: boolean }) {
+  return staffRequest<{ ok: true; id: string }>(
+    `/api/staff/technicians${technician.id ? `/${encodeURIComponent(technician.id)}` : ""}`,
+    { method: technician.id ? "PATCH" : "POST", body: JSON.stringify({ dealershipCode, ...technician }) },
   );
 }

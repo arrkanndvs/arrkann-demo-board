@@ -17,6 +17,7 @@ export function permissionsForRole(role, globalRole) {
     manageNotices: admin,
     manageKpis: manager,
     manageUsers: manager,
+    manageTechnicians: manager,
     manageCorporateNotices: corporate,
     multiDealership: corporate,
   };
