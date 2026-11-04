@@ -52,3 +52,13 @@ The React browser never receives Neon credentials.
 The display endpoint applies the dealership filter in SQL before returning data. Staff write APIs will require authentication and dealership authorization before they are added.
 
 The current display endpoint is intentionally read-only. User editing remains on mock/local UI until authenticated write endpoints are implemented.
+
+## VIN suffix
+
+VIN entry accepts the full 17-character VIN or its last 8 alphanumeric characters.
+Full VINs are reduced to their last **8 characters** before saving and display. The historical
+`vinLast6` API property and `vin_last6` database column retain their names for
+compatibility, but now carry eight characters for new or corrected records.
+Apply migration 007 before deploying. Existing six-character values remain
+unchanged until staff supply the missing characters; unrelated edits may retain
+that same legacy value. New records and changed VINs require eight characters.

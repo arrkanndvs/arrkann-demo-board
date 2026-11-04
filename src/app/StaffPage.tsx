@@ -1,3 +1,4 @@
+import { validateVinSuffix } from "../../shared/vin.js";
 import { detailProgress } from "../../shared/demoWorkflow.js";
 import {
   useEffect,
@@ -766,6 +767,9 @@ function DemoManagementPage({
     }
 
     const existing = draft.id ? demos.find((demo) => demo.id === draft.id) : undefined;
+    let vinSuffix: string;
+    try { vinSuffix = validateVinSuffix(draft.vinLast6, existing?.vinLast6); }
+    catch (error) { setSaveError(error instanceof Error ? error.message : "Enter the last 8 VIN characters."); return; }
     const protectionCatalogIds = draft.workItems
       .filter((item) => item.category === "protection")
       .map((item) => item.catalogId);
@@ -779,7 +783,7 @@ function DemoManagementPage({
       customer: draft.customer.trim(),
       unit: draft.unit.trim(),
       stockNumber: draft.stockNumber.trim(),
-      vinLast6: draft.vinLast6.trim().toUpperCase(),
+      vinLast6: vinSuffix,
       demoTech: draft.demoTech,
       demoTechEmployeeId: draft.demoTechEmployeeId,
       pdiTechEmployeeId: draft.pdiTechEmployeeId,
@@ -929,8 +933,18 @@ function DemoManagementPage({
                   <input value={draft.stockNumber} onChange={(event) => setDraft({ ...draft, stockNumber: event.target.value })} />
                 </label>
                 <label className="admin-field">
-                  <span>VIN Last 6</span>
-                  <input maxLength={6} value={draft.vinLast6} onChange={(event) => setDraft({ ...draft, vinLast6: event.target.value.toUpperCase() })} />
+                  <span>VIN Last 8</span>
+                  {draft.id && demos.find((demo) => demo.id === draft.id)?.vinLast6.length === 6 && <small>Existing VIN has 6 characters. Enter the last 8 when available.</small>}
+                  <input required maxLength={17} value={draft.vinLast6} placeholder="Full VIN or last 8 characters" onChange={(event) => {
+                    const value = event.target.value.trim().toUpperCase();
+                    setDraft({ ...draft, vinLast6: /^[A-Z0-9]{17}$/.test(value) ? validateVinSuffix(value) : value });
+                  }} onPaste={(event) => {
+                    const value = event.clipboardData.getData("text").trim().toUpperCase();
+                    if (/^[A-Z0-9]{17}$/.test(value)) {
+                      event.preventDefault();
+                      setDraft({ ...draft, vinLast6: validateVinSuffix(value) });
+                    }
+                  }} />
                 </label>
                 <TechnicianSelect label="Demo Tech" name={draft.demoTech} employeeId={draft.demoTechEmployeeId} technicians={technicians}
                   disabled={rosterLoading || Boolean(rosterError)} onChange={(id, name) => setDraft({ ...draft, demoTech: name, demoTechEmployeeId: id })} />
