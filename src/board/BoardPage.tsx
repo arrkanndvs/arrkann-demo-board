@@ -1,4 +1,6 @@
 import { displayPageHref } from "../../shared/dealershipContext.js";
+import { paginatePortraitGroups } from "./pagination";
+import type { CSSProperties } from "react";
 import { startVisiblePolling } from "../api/visiblePolling";
 import { BOARD_POLL_INTERVAL_MS, isDisplayPollingTime } from "../api/displayPolling";
 import { subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
@@ -7,7 +9,6 @@ import { loadDisplayBootstrap, requestedDealershipCode, type DisplayBootstrap } 
 import type { DemoRecord, DemoStage, OverallStatus, NoticeItem, WorkStatus } from "../types";
 
 const LANDSCAPE_DEMOS_PER_PAGE = 9;
-const PORTRAIT_DEMOS_PER_PAGE = 24;
 const FIRST_PAGE_DURATION_MS = 15000;
 const OTHER_PAGE_DURATION_MS = 10000;
 const NOTICE_DURATION_MS = 12000;
@@ -308,9 +309,39 @@ function NoticeSlide({
   );
 }
 
-function DemoRow({ demo }: { demo: DemoRecord }) {
+function DemoRow({ demo, portrait = false }: { demo: DemoRecord; portrait?: boolean }) {
   const status = overallStatus(demo);
   const tone = rowTone(demo);
+
+  if (portrait) return (
+    <article className={`portrait-demo-card demo-row-tone--${tone}`}>
+      <div className="portrait-demo-card__heading">
+        <strong className="portrait-demo-card__customer">{demo.customer}</strong>
+        <strong className="portrait-demo-card__time">{formatTime(demo.scheduledAt)}</strong>
+        <div className={`stage-chip stage-chip--${demo.stage}`}>{stageText(demo.stage, demo.pdiTech)}</div>
+      </div>
+      <strong className="portrait-demo-card__unit">{demo.unit}</strong>
+      <div className="portrait-demo-card__meta">
+        <span>Stk <strong>{demo.stockNumber}</strong></span>
+        <span>VIN# <strong>{demo.vinLast6}</strong></span>
+        <span>Demo Tech: <strong>{demo.demoTech}</strong></span>
+        <span>PDI Tech: <strong>{demo.pdiTech}</strong></span>
+      </div>
+      <div className="portrait-demo-card__work">
+        {([["PDI", demo.service], ["Clean", demo.detail], ["ProPak", demo.protection]] as const).map(([label, value]) => (
+          <span key={label} title={`${label}: ${value}`}><b>{workLabel(value)}</b> {label}</span>
+        ))}
+        <span className="portrait-demo-card__sublet">
+          {demo.sublet ? <>
+            <strong>Sublet: {demo.sublet.type}</strong>
+            <span>{demo.sublet.status === "required" ? "NOT SCHEDULED" : demo.sublet.status.toUpperCase()}
+              {demo.sublet.scheduledAt && ` · ${formatSubletDate(demo.sublet.scheduledAt)}`}</span>
+          </> : "Sublet: —"}
+        </span>
+      </div>
+      {demo.blocker && <div className="portrait-demo-card__blocker">{demo.blocker}</div>}
+    </article>
+  );
 
   return (
     <div className={`demo-row demo-row--${status} demo-row-tone--${tone}`}>
@@ -357,6 +388,8 @@ export function BoardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
+  const scheduleRef = useRef<HTMLElement>(null);
+  const [portraitSpace, setPortraitSpace] = useState({ height: 1600, cardHeight: 184 });
   const [layout, setLayout] = useState<"landscape" | "portrait">(() => {
     const requestedLayout = new URLSearchParams(window.location.search).get("layout");
     if (requestedLayout === "portrait" || requestedLayout === "landscape") return requestedLayout;
@@ -384,8 +417,9 @@ export function BoardPage() {
   );
 
   const groups = useMemo(() => groupByDay(upcoming), [upcoming]);
-  const targetDemosPerPage = layout === "portrait" ? PORTRAIT_DEMOS_PER_PAGE : LANDSCAPE_DEMOS_PER_PAGE;
-  const pages = useMemo(() => paginateGroups(groups, targetDemosPerPage), [groups, targetDemosPerPage]);
+  const pages = useMemo(() => layout === "portrait"
+    ? paginatePortraitGroups(groups, portraitSpace.height, portraitSpace.cardHeight + (upcoming.some((demo) => demo.blocker) ? 32 : 0))
+    : paginateGroups(groups, LANDSCAPE_DEMOS_PER_PAGE), [groups, layout, portraitSpace]);
   const activeNotices = useMemo(
     () => noticeItems.filter((item) => isNoticeActive(item, todayStart)),
     [noticeItems, todayStart.getTime()],
@@ -413,6 +447,22 @@ export function BoardPage() {
   const nextDemos = nextDemo
     ? upcoming.filter((d) => scheduledSlotKey(d.scheduledAt) === scheduledSlotKey(nextDemo.scheduledAt))
     : [];
+
+  useLayoutEffect(() => {
+    const schedule = scheduleRef.current;
+    if (layout !== "portrait" || !schedule) return;
+    const measure = () => {
+      const height = Math.max(0, schedule.clientHeight - 48);
+      const cardHeight = window.innerWidth < 600 ? 268 : window.innerWidth >= 900 ? 184 : 156;
+      setPortraitSpace((current) => current.height === height && current.cardHeight === cardHeight
+        ? current : { height, cardHeight });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(schedule);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [layout, displayData !== null, isNoticeSlide]);
 
   useEffect(() => {
     let mounted = true;
@@ -591,20 +641,23 @@ export function BoardPage() {
           </> : <p>No more demos scheduled.</p>}
         </section>
 
-        <section className="schedule-card">
+        <section ref={scheduleRef} className="schedule-card">
           <div className="board-grid board-grid--header">
             <span>Time</span><span>Customer</span><span>Unit / Stock / VIN</span><span>Demo Tech</span>
             <span>PDI Tech</span><span>PDI</span><span>Clean</span><span>ProPak</span><span>Sublet</span><span>Stage</span>
           </div>
 
-          <div className="weekly-rows">
+          <div className="weekly-rows" style={layout === "portrait" ? {
+            gridTemplateRows: activePage.flatMap((group) => ["28px", ...group.demos.map(() => "minmax(0, 1fr)")]).join(" "),
+            maxHeight: pageDemoCount * 368 + activePage.length * 36,
+          } as CSSProperties : undefined}>
             {activePage.map((group) => (
               <div className="day-group" key={group.key}>
                 <div className="day-divider">
                   <strong>{formatDay(group.date)}</strong>
                   <span>{group.demos.length} demo{group.demos.length === 1 ? "" : "s"}</span>
                 </div>
-                {group.demos.map((demo) => <DemoRow key={demo.id} demo={demo} />)}
+                {group.demos.map((demo) => <DemoRow key={demo.id} demo={demo} portrait={layout === "portrait"} />)}
               </div>
             ))}
           </div>
@@ -640,3 +693,4 @@ export function BoardPage() {
     </main>
   );
 }
+
