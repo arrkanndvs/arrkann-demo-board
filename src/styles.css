@@ -5140,11 +5140,28 @@ button, input, select { font: inherit; }
   overflow-wrap: anywhere;
 }
 .board-shell--portrait .magnet-card__tech {
-  color: #216b9f;
-  font-size: clamp(17px, 1.9vw, 22px);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #b7c9c6;
+  border-radius: 6px;
+  background: #fff;
+  color: #102f35;
+  font-size: clamp(24px, 2.7vw, 34px);
+  line-height: 1.08;
   overflow-wrap: anywhere;
 }
-.board-shell--portrait .magnet-card__tech small { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.board-shell--portrait .magnet-card__tech small {
+  display: block;
+  color: var(--night-sky);
+  font-size: clamp(14px, 1.4vw, 17px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+  letter-spacing: .035em;
+}
+.board-shell--portrait .magnet-card__tech b { font-weight: 900; }
 .board-shell--portrait .magnet-card__when-stage { text-align: center; gap: 12px; }
 .board-shell--portrait .magnet-card__when-stage time { display: grid; gap: 6px; color: #b32c2c; }
 .board-shell--portrait .magnet-card__date { font-size: clamp(21px, 2.6vw, 30px); }
