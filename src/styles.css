@@ -5181,6 +5181,7 @@ button, input, select { font: inherit; }
 .board-shell--portrait .magnet-card__notes ul { margin: 0; padding-left: 20px; }
 .board-shell--portrait .magnet-card__notes li {
   font-size: 18px;
+  font-weight: 700;
   line-height: 1.3;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
