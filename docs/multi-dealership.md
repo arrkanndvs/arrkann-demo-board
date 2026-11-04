@@ -26,9 +26,11 @@ an authentication boundary. Staff pages use `/api/staff/bootstrap` with the user
 token. A failed display load shows an unavailable state rather than Calgary sample
 data. Later failures retain the last successful snapshot with a stale warning.
 
-User membership and roles are already store scoped in the database and server.
-A manager-facing user account administration page has not yet been implemented;
-when added it must enforce the same store membership checks.
+Managers administer their dealership's users on the Users page. Roles and access
+status belong to the membership, so disabling one store does not disable another.
+Ordinary staff identities load only active memberships on every authenticated
+request. Corporate privileges remain centrally administered. See [users.md](users.md)
+for account setup and safeguards.
 
 Tests use separate synthetic Calgary and Edmonton records to execute the actual
 demo/KPI/notice/user-access SQL, check roster filtering, reject foreign employee
