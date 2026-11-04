@@ -19,11 +19,12 @@ Development dealership:
 
 Returns:
 - dealership identity/settings
-- upcoming Demo records for that dealership
+- all non-archived Demo records for that dealership from the start of today in the dealership's timezone, with no future-date cutoff
 - latest KPI period for that dealership
 - active dealership/selected/corporate Notices visible to that dealership
 
 The Board refreshes every 20 seconds during its scheduled polling hours.
+The authenticated staff bootstrap uses the same upcoming-demo query, so Demo maintenance can view and edit demos scheduled beyond three weeks. Shop Status can still apply its Today/This Week/All Upcoming filters, and the TV board paginates upcoming demos.
 The KPI display loads when accessed and reloads whenever its KPI button is clicked, including while already open. It does not poll while left open.
 See display-caching.md for cache behavior and the overnight/Sunday pause.
 
