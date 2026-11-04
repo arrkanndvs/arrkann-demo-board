@@ -1,6 +1,7 @@
 export async function loadDemoForWrite(client, demoId) {
   const result = await client.query(
-    `SELECT id, dealership_id, pdi_status, detail_status, detail_claimed_at, customer_name, scheduled_at
+    `SELECT id, dealership_id, pdi_status, detail_status, detail_claimed_at, customer_name, scheduled_at,
+       demo_tech_employee_id, pdi_tech_employee_id, demo_tech_name_snapshot, pdi_tech_name_snapshot
      FROM demo_records
      WHERE id = $1
        AND archived_at IS NULL

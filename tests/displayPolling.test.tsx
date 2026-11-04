@@ -17,21 +17,22 @@ test("Calgary polling starts at 6am and stops at 8pm in winter and summer", () =
   assert.equal(BOARD_POLL_INTERVAL_MS, 20_000);
 });
 
+// Use the historical fall transition so this fixture does not assume future timezone rules.
 test("DST transition Sundays stay paused and Monday resumes at the correct Calgary 6am", () => {
   for (const iso of [
     "2026-03-08T08:59:59Z", // 1:59 MST, before spring jump
     "2026-03-08T09:00:00Z", // 3:00 MDT, after spring jump
-    "2026-11-01T07:59:59Z", // 1:59 MDT, before fall repeat
-    "2026-11-01T08:00:00Z", // 1:00 MST, after fall repeat
+    "2025-11-02T07:59:59Z", // 1:59 MDT, before fall repeat
+    "2025-11-02T08:00:00Z", // 1:00 MST, after fall repeat
   ]) assert.equal(isDisplayPollingTime(new Date(iso)), false);
   assert.equal(isDisplayPollingTime(new Date("2026-03-08T11:59:59Z")), false);
   assert.equal(isDisplayPollingTime(new Date("2026-03-08T12:00:00Z")), false);
-  assert.equal(isDisplayPollingTime(new Date("2026-11-01T12:59:59Z")), false);
-  assert.equal(isDisplayPollingTime(new Date("2026-11-01T13:00:00Z")), false);
+  assert.equal(isDisplayPollingTime(new Date("2025-11-02T12:59:59Z")), false);
+  assert.equal(isDisplayPollingTime(new Date("2025-11-02T13:00:00Z")), false);
   assert.equal(isDisplayPollingTime(new Date("2026-03-09T11:59:59Z")), false);
   assert.equal(isDisplayPollingTime(new Date("2026-03-09T12:00:00Z")), true);
-  assert.equal(isDisplayPollingTime(new Date("2026-11-02T12:59:59Z")), false);
-  assert.equal(isDisplayPollingTime(new Date("2026-11-02T13:00:00Z")), true);
+  assert.equal(isDisplayPollingTime(new Date("2025-11-03T12:59:59Z")), false);
+  assert.equal(isDisplayPollingTime(new Date("2025-11-03T13:00:00Z")), true);
 });
 
 test("Sunday is determined in Calgary time, including when UTC is Saturday or Monday", () => {

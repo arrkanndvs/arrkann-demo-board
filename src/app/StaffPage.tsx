@@ -7,6 +7,9 @@ import {
 } from "react";
 import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
 import {
+  loadStaffTechnicians,
+  saveStaffTechnician,
+  type StaffTechnician,
   addDemoNote,
   archiveDemoRecord,
   createDemo,
@@ -27,6 +30,8 @@ import { DeleteDemoDialog } from "./DeleteDemoDialog";
 import { announceDemoArchived, subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { NoticesPage } from "./NoticesPage";
 import { KpisPage } from "./KpisPage";
+import { TechniciansPage } from "./TechniciansPage";
+import { TechnicianSelect } from "./TechnicianSelect";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
 type NoteKind = "note" | "blocker";
@@ -44,6 +49,7 @@ export interface StaffPermissions {
   manageNotices: boolean;
   manageKpis: boolean;
   manageUsers: boolean;
+  manageTechnicians: boolean;
   manageCorporateNotices: boolean;
   multiDealership: boolean;
 }
@@ -92,6 +98,8 @@ interface DemoDraft {
   stockNumber: string;
   vinLast6: string;
   demoTech: string;
+  demoTechEmployeeId?: string | null;
+  pdiTechEmployeeId?: string | null;
   pdiTech: string;
   pdi: PdiStatus;
   workItems: StaffWorkItem[];
@@ -285,6 +293,8 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
     stockNumber: demo.stockNumber,
     vinLast6: demo.vinLast6,
     demoTech: demo.demoTech,
+    demoTechEmployeeId: demo.demoTechEmployeeId,
+    pdiTechEmployeeId: demo.pdiTechEmployeeId,
     pdiTech: demo.pdiTech,
     pdi: demo.pdi,
     workItems: demo.workItems.map((item) => ({ ...item })),
@@ -298,29 +308,34 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
 function StaffNav({
   section,
   permissions,
+  dealershipCode,
 }: {
-  section: "shop" | "demos" | "notices" | "kpis";
+  section: "shop" | "demos" | "notices" | "kpis" | "technicians";
+  dealershipCode: string;
   permissions: StaffPermissions;
 }) {
   return (
     <nav className="staff-app__nav" aria-label="Staff workspace">
       {permissions.shop && (
-        <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=shop">
+        <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=shop&dealership=${encodeURIComponent(dealershipCode)}`}>
           Shop Status
         </a>
       )}
       {permissions.manageDemos && (
-        <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=demos">
+        <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=demos&dealership=${encodeURIComponent(dealershipCode)}`}>
           Demo Management
         </a>
       )}
       {permissions.manageNotices && (
-        <a className={section === "notices" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=notices">
+        <a className={section === "notices" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=notices&dealership=${encodeURIComponent(dealershipCode)}`}>
           Notices
         </a>
       )}
+      {permissions.manageTechnicians && (
+        <a className={section === "technicians" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=technicians&dealership=${encodeURIComponent(dealershipCode)}`}>Technicians</a>
+      )}
       {permissions.manageKpis && (
-        <a className={section === "kpis" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href="/?view=app&section=kpis">
+        <a className={section === "kpis" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=kpis&dealership=${encodeURIComponent(dealershipCode)}`}>
           KPIs
         </a>
       )}
@@ -678,14 +693,19 @@ function DemoManagementPage({
     .filter((item) => item.category === "protection")
     .sort((a, b) => a.displayOrder - b.displayOrder);
 
-  const technicians = useMemo(() => {
-    const names = new Set<string>(["—"]);
-    demos.forEach((demo) => {
-      if (demo.demoTech) names.add(demo.demoTech);
-      if (demo.pdiTech) names.add(demo.pdiTech);
-    });
-    return Array.from(names).sort((a, b) => a.localeCompare(b));
-  }, [demos]);
+  const [technicians, setTechnicians] = useState<StaffTechnician[]>([]);
+  const [rosterLoading, setRosterLoading] = useState(true);
+  const [rosterError, setRosterError] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    setRosterLoading(true);
+    void loadStaffTechnicians(dealershipCode).then((result) => {
+      if (mounted) { setTechnicians(result.technicians); setRosterError(null); }
+    }).catch((error) => {
+      if (mounted) setRosterError(error instanceof Error ? error.message : "Unable to load technician roster");
+    }).finally(() => { if (mounted) setRosterLoading(false); });
+    return () => { mounted = false; };
+  }, [dealershipCode]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -761,6 +781,8 @@ function DemoManagementPage({
       stockNumber: draft.stockNumber.trim(),
       vinLast6: draft.vinLast6.trim().toUpperCase(),
       demoTech: draft.demoTech,
+      demoTechEmployeeId: draft.demoTechEmployeeId,
+      pdiTechEmployeeId: draft.pdiTechEmployeeId,
       pdiTech: draft.pdiTech,
       pdiStatus: draft.pdi,
       protectionCatalogIds,
@@ -812,6 +834,9 @@ function DemoManagementPage({
         <span>Demo changes save directly to Neon and flow to the TV board automatically.</span>
       </div>
 
+      {rosterLoading && <p role="status">Loading technician roster…</p>}
+      {rosterError && <p role="alert" className="auth-message auth-message--error">{rosterError}. Reload this page to retry loading assignment choices.</p>}
+      {!rosterLoading && !rosterError && !technicians.some((technician) => technician.active) && <p className="auth-message">No active technicians are set up. Ask a manager to add them on the Technicians page.</p>}
       {deletedMessage && <p role="status" className="auth-message">{deletedMessage}</p>}
       {deleteTarget && (
         <DeleteDemoDialog demo={deleteTarget} onClose={() => setDeleteTarget(null)}
@@ -907,18 +932,10 @@ function DemoManagementPage({
                   <span>VIN Last 6</span>
                   <input maxLength={6} value={draft.vinLast6} onChange={(event) => setDraft({ ...draft, vinLast6: event.target.value.toUpperCase() })} />
                 </label>
-                <label className="admin-field">
-                  <span>Demo Tech</span>
-                  <select value={draft.demoTech} onChange={(event) => setDraft({ ...draft, demoTech: event.target.value })}>
-                    {technicians.map((name) => <option key={name}>{name}</option>)}
-                  </select>
-                </label>
-                <label className="admin-field">
-                  <span>PDI Tech</span>
-                  <select value={draft.pdiTech} onChange={(event) => setDraft({ ...draft, pdiTech: event.target.value })}>
-                    {technicians.map((name) => <option key={name}>{name}</option>)}
-                  </select>
-                </label>
+                <TechnicianSelect label="Demo Tech" name={draft.demoTech} employeeId={draft.demoTechEmployeeId} technicians={technicians}
+                  disabled={rosterLoading || Boolean(rosterError)} onChange={(id, name) => setDraft({ ...draft, demoTech: name, demoTechEmployeeId: id })} />
+                <TechnicianSelect label="PDI Tech" name={draft.pdiTech} employeeId={draft.pdiTechEmployeeId} technicians={technicians}
+                  disabled={rosterLoading || Boolean(rosterError)} onChange={(id, name) => setDraft({ ...draft, pdiTech: name, pdiTechEmployeeId: id })} />
               </div>
 
               <div className="admin-editor__section">
@@ -1070,19 +1087,24 @@ export function StaffPage({
     manageNotices: false,
     manageKpis: false,
     manageUsers: false,
+    manageTechnicians: false,
     manageCorporateNotices: false,
     multiDealership: false,
   };
-  const requestedSection: "shop" | "demos" | "notices" | "kpis" =
+  const requestedSection: "shop" | "demos" | "notices" | "kpis" | "technicians" =
     sectionParam === "shop"
       ? "shop"
       : sectionParam === "notices"
         ? "notices"
-        : sectionParam === "kpis"
-          ? "kpis"
-          : "demos";
-  const section: "shop" | "demos" | "notices" | "kpis" =
-    requestedSection === "kpis" && !permissions.manageKpis
+        : sectionParam === "technicians"
+          ? "technicians"
+          : sectionParam === "kpis"
+            ? "kpis"
+            : "demos";
+  const section: "shop" | "demos" | "notices" | "kpis" | "technicians" =
+    requestedSection === "technicians" && !permissions.manageTechnicians
+      ? (permissions.manageDemos ? "demos" : "shop")
+      : requestedSection === "kpis" && !permissions.manageKpis
       ? (permissions.manageDemos ? "demos" : "shop")
       : requestedSection === "notices" && !permissions.manageNotices
         ? (permissions.manageDemos ? "demos" : "shop")
@@ -1278,14 +1300,14 @@ export function StaffPage({
   return (
     <main className="staff-app">
       <header className="staff-app__topbar">
-        <a className="staff-app__brand" href="/?view=app&section=demos">
+        <a className="staff-app__brand" href={`/?view=app&section=demos&dealership=${encodeURIComponent(dealershipCode)}`}>
           <img src="/arrkann-logo.jpg" alt="ArrKann RV" />
           <span>
             <strong>Demo Tracking</strong>
             <small>{dealershipName}</small>
           </span>
         </a>
-        <StaffNav section={section} permissions={permissions} />
+        <StaffNav section={section} permissions={permissions} dealershipCode={access?.code ?? dealershipCode} />
         <div className="staff-app__identity">
           <span className={source === "live" ? "staff-data-source staff-data-source--live" : "staff-data-source"}>
             {source === "live" ? "● LIVE DATA" : "● DATA ERROR"}
@@ -1297,7 +1319,10 @@ export function StaffPage({
       </header>
 
       <div className="staff-app__content">
-        {loading ? (
+        {section === "technicians" ? (
+          <TechniciansPage key={access?.code ?? dealershipCode} dealershipCode={access?.code ?? dealershipCode} dealershipName={dealershipName}
+            loadTechnicians={loadStaffTechnicians} saveTechnician={saveStaffTechnician} />
+        ) : loading ? (
           <div className="staff-loading">Loading {dealershipName} Demo data…</div>
         ) : loadError && demos.length === 0 ? (
           <div className="staff-empty">

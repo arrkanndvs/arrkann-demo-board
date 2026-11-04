@@ -4883,3 +4883,19 @@ button, input, select { font: inherit; }
     grid-template-columns: 1fr;
   }
 }
+
+.technicians-page { max-width: 1120px; margin: 0 auto; color: var(--night-sky); }
+.technicians-page p { line-height: 1.5; color: #536d72; }
+.technicians-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
+.technicians-roster, .technicians-editor { background: white; border: 1px solid #d7e0de; border-radius: 12px; padding: 24px; }
+.technicians-roster h2, .technicians-editor h2 { margin-top: 0; }
+.technicians-roster ul { list-style: none; padding: 0; margin: 0; }
+.technicians-roster li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid #e3ebea; padding: 16px 0; }
+.technicians-roster small { display: block; margin-top: 5px; color: #536d72; }
+.technicians-editor { display: grid; gap: 20px; }
+.technicians-editor label { display: grid; gap: 8px; font-weight: 700; }
+.technicians-editor input[type="text"], .technicians-editor input:not([type]) { width: 100%; padding: 12px; border: 1px solid #c6d7d7; border-radius: 8px; box-sizing: border-box; font: inherit; }
+.technicians-editor .technicians-active { display: flex; align-items: center; gap: 10px; }
+.technicians-active input { width: 18px; height: 18px; }
+.technicians-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 760px) { .technicians-layout { grid-template-columns: 1fr; } }

@@ -6,6 +6,7 @@ import { detailProgress, deriveStage } from "../shared/demoWorkflow.js";
 import { syncDetailStatusFromWork } from "./detailWorkflow.js";
 import { permissionsForRole, requireDealershipPermission } from "./permissions.js";
 import { archiveDemo } from "./demoArchive.js";
+import { listTechnicians, saveTechnician, resolveTechnician } from "./technicians.js";
 import { loadDemoForWrite, writeActivity } from "./demoRepository.js";
 import { URL } from "node:url";
 import pg from "pg";
@@ -291,6 +292,8 @@ async function loadBootstrap(dealershipCode) {
          dr.pdi_status,
          dr.detail_status,
          dr.detail_claimed_at,
+         dr.demo_tech_employee_id,
+         dr.pdi_tech_employee_id,
          (SELECT max(al.occurred_at) FROM demo_activity_log al
           WHERE al.demo_id = dr.id AND al.event_type = 'work-item-status-changed'
             AND al.old_value = 'complete' AND al.new_value = 'not-started') AS last_detail_reset_at,
@@ -447,6 +450,8 @@ async function loadBootstrap(dealershipCode) {
         stockNumber: row.stock_number,
         vinLast6: row.vin_last6,
         demoTech: row.demo_tech,
+        demoTechEmployeeId: row.demo_tech_employee_id,
+        pdiTechEmployeeId: row.pdi_tech_employee_id,
         pdiTech: row.pdi_tech,
         pdiStatus: row.pdi_status,
         detailStatus: progress.status,
@@ -601,31 +606,6 @@ async function requireStaffIdentity(req) {
   return identity;
 }
 
-async function resolveEmployeeForDealership(client, dealershipId, displayName) {
-  const value = typeof displayName === "string" ? displayName.trim() : "";
-  if (!value || value === "—") return null;
-
-  const result = await client.query(
-    `SELECT e.id, e.display_name
-     FROM employees e
-     JOIN employee_dealership_assignments eda ON eda.employee_id = e.id
-     WHERE e.is_active = true
-       AND eda.dealership_id = $1
-       AND lower(e.display_name) = lower($2)
-       AND eda.start_date <= current_date
-       AND (eda.end_date IS NULL OR eda.end_date >= current_date)
-     ORDER BY eda.is_primary DESC, eda.start_date DESC
-     LIMIT 1`,
-    [dealershipId, value],
-  );
-
-  if (result.rowCount === 0) {
-    throw httpError(400, `Employee "${value}" is not assigned to this dealership`, "INVALID_EMPLOYEE");
-  }
-
-  return result.rows[0];
-}
-
 async function validateProtectionCatalogIds(client, dealershipId, catalogIds) {
   const uniqueIds = [...new Set((Array.isArray(catalogIds) ? catalogIds : []).filter((value) => typeof value === "string"))];
   if (uniqueIds.length === 0) return [];
@@ -749,6 +729,8 @@ function validateDemoPayload(body) {
     pdiStatus,
     demoTech: typeof body.demoTech === "string" ? body.demoTech.trim() : "—",
     pdiTech: typeof body.pdiTech === "string" ? body.pdiTech.trim() : "—",
+    demoTechEmployeeId: body.demoTechEmployeeId,
+    pdiTechEmployeeId: body.pdiTechEmployeeId,
     protectionCatalogIds: Array.isArray(body.protectionCatalogIds) ? body.protectionCatalogIds : [],
     sublet: body.sublet && typeof body.sublet === "object" ? body.sublet : null,
     notesToAdd: Array.isArray(body.notesToAdd) ? body.notesToAdd : [],
@@ -1183,6 +1165,29 @@ const server = http.createServer(async (req, res) => {
   }
 
 
+  const technicianMatch = /^\/api\/staff\/technicians(?:\/([^/]+))?$/.exec(url.pathname);
+  if (technicianMatch && ["GET", "POST", "PATCH"].includes(req.method)) {
+    try {
+      const identity = await requireStaffIdentity(req);
+      const body = req.method === "GET" ? {} : await readJsonBody(req);
+      const dealershipCode = dealershipCodeFromUrl(new URL(
+        `/?dealership=${encodeURIComponent(body.dealershipCode ?? url.searchParams.get("dealership") ?? DEFAULT_DEALERSHIP_CODE)}`,
+        "http://localhost",
+      ));
+      if (!dealershipCode) throw httpError(400, "Invalid dealership", "INVALID_DEALERSHIP");
+      if (req.method === "GET" && !technicianMatch[1]) {
+        const technicians = await listTechnicians({ pool: staffPool, identity, dealershipCode });
+        sendJson(res, 200, { technicians });
+      } else if ((req.method === "POST" && !technicianMatch[1]) || (req.method === "PATCH" && technicianMatch[1])) {
+        const result = await saveTechnician({ pool: staffPool, identity, dealershipCode, technicianId: technicianMatch[1], body });
+        sendJson(res, req.method === "POST" ? 201 : 200, result);
+      } else {
+        sendJson(res, 405, { error: "Method not allowed" });
+      }
+    } catch (error) { sendStaffError(res, error); }
+    return;
+  }
+
   const pdiMatch = /^\/api\/staff\/demos\/([^/]+)\/pdi$/.exec(url.pathname);
   if (req.method === "PATCH" && pdiMatch) {
     let client;
@@ -1464,8 +1469,8 @@ const server = http.createServer(async (req, res) => {
 
       client = await staffPool.connect();
       await client.query("BEGIN");
-      const demoTech = await resolveEmployeeForDealership(client, access.id, values.demoTech);
-      const pdiTech = await resolveEmployeeForDealership(client, access.id, values.pdiTech);
+      const demoTech = await resolveTechnician(client, access.id, values.demoTech, values.demoTechEmployeeId);
+      const pdiTech = await resolveTechnician(client, access.id, values.pdiTech, values.pdiTechEmployeeId);
       await validateProtectionCatalogIds(client, access.id, values.protectionCatalogIds);
 
       const created = await client.query(
@@ -1541,8 +1546,8 @@ const server = http.createServer(async (req, res) => {
       await client.query("BEGIN");
       const demo = await loadDemoForWrite(client, demoUpdateMatch[1]);
       requireDealershipPermission(identity, demo.dealership_id, "manageDemos");
-      const demoTech = await resolveEmployeeForDealership(client, demo.dealership_id, values.demoTech);
-      const pdiTech = await resolveEmployeeForDealership(client, demo.dealership_id, values.pdiTech);
+      const demoTech = await resolveTechnician(client, demo.dealership_id, values.demoTech, values.demoTechEmployeeId, { id: demo.demo_tech_employee_id, name: demo.demo_tech_name_snapshot });
+      const pdiTech = await resolveTechnician(client, demo.dealership_id, values.pdiTech, values.pdiTechEmployeeId, { id: demo.pdi_tech_employee_id, name: demo.pdi_tech_name_snapshot });
       await validateProtectionCatalogIds(client, demo.dealership_id, values.protectionCatalogIds);
 
       await client.query(

@@ -39,6 +39,8 @@ export interface DemoRecord {
   stockNumber: string;
   vinLast6: string;
   demoTech: string;
+  demoTechEmployeeId?: string | null;
+  pdiTechEmployeeId?: string | null;
   pdiTech: string;
   stage: DemoStage;
   service: WorkStatus;
