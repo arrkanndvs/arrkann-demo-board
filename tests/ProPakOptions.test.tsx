@@ -1,0 +1,43 @@
+import React from "react";
+import "./dom.js";
+import { test, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { render, screen, cleanup } from "@testing-library/react";
+import { ProPakOptions, portraitCardHeight } from "../src/board/ProPakOptions";
+import { paginatePortraitGroups } from "../src/board/pagination";
+import type { DemoRecord, DemoWorkItem } from "../src/types";
+
+afterEach(cleanup);
+const items: DemoWorkItem[] = [
+  { id: "clean", catalogId: "clean", name: "Interior Clean", category: "detail", status: "not-started" },
+  { id: "paint", catalogId: "paint", name: "Paint Protection", category: "protection", status: "complete" },
+  { id: "mouse", catalogId: "mouse", name: "Mouse Protection", category: "protection", status: "not-started" },
+];
+
+test("portrait card lists only assigned protection options and shows each completion status", () => {
+  render(<ProPakOptions items={items} />);
+  assert.ok(screen.getByRole("list", { name: "Selected ProPak options" }));
+  assert.equal(screen.getAllByRole("listitem").length, 2);
+  assert.ok(screen.getByRole("listitem", { name: "Paint Protection: complete" }));
+  assert.ok(screen.getByRole("listitem", { name: "Mouse Protection: not started" }));
+  assert.equal(screen.queryByText("Interior Clean"), null);
+});
+
+test("no assigned options or legacy missing work items adds no empty list", () => {
+  const view = render(<ProPakOptions />);
+  assert.equal(screen.queryByRole("list"), null);
+  view.rerender(<ProPakOptions items={items.filter((item) => item.category === "detail")} />);
+  assert.equal(screen.queryByRole("list"), null);
+});
+
+test("pagination reserves space for ProPak rows and retains every demo", () => {
+  const demos = Array.from({ length: 7 }, (_, index) => ({
+    id: String(index), workItems: index === 0 ? items : [],
+  } as DemoRecord));
+  const height = (demo: DemoRecord) => portraitCardHeight(demo, 184, 1080);
+  assert.equal(height(demos[1]), 184);
+  assert.ok(height(demos[0]) > height(demos[1]));
+  const pages = paginatePortraitGroups([{ key: "today", date: new Date(), demos }], 1340, 184, height);
+  assert.deepEqual(pages.map((page) => page[0].demos.length), [6, 1]);
+  assert.deepEqual(pages.flatMap((page) => page.flatMap((group) => group.demos.map((demo) => demo.id))), demos.map((demo) => demo.id));
+});

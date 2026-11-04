@@ -5025,12 +5025,41 @@ button, input, select { font: inherit; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.board-shell--portrait .portrait-demo-card__options {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding-top: 4px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.board-shell--portrait .portrait-demo-card__options > strong { padding-top: 5px; }
+.board-shell--portrait .portrait-demo-card__options ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.board-shell--portrait .portrait-demo-card__options li {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgba(0,72,81,.18);
+  border-radius: 6px;
+  background: rgba(255,255,255,.5);
+}
+.board-shell--portrait .portrait-demo-card__options li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 899px) {
   .board-shell--portrait .portrait-demo-card { min-height: 148px; padding: 8px 12px; gap: 4px; }
   .board-shell--portrait .portrait-demo-card__heading { gap: 10px; grid-template-columns: minmax(0, 1fr) auto minmax(120px, .65fr); }
   .board-shell--portrait .portrait-demo-card__meta { font-size: 14px; }
   .board-shell--portrait .portrait-demo-card__work { font-size: 16px; gap: 6px; }
   .board-shell--portrait .portrait-demo-card__sublet { font-size: 14px; }
+  .board-shell--portrait .portrait-demo-card__options { grid-template-columns: 100px minmax(0, 1fr); font-size: 15px; }
+  .board-shell--portrait .portrait-demo-card__options ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 599px) {
   .board-shell--portrait .portrait-demo-card__heading { grid-template-columns: minmax(0, 1fr) auto; }
@@ -5039,4 +5068,5 @@ button, input, select { font: inherit; }
   .board-shell--portrait .portrait-demo-card__work { grid-template-columns: repeat(3, 1fr); }
   .board-shell--portrait .portrait-demo-card__sublet { grid-column: 1 / -1; }
   .board-shell--portrait .portrait-demo-card { min-height: 260px; max-height: none; }
+  .board-shell--portrait .portrait-demo-card__options ul { grid-template-columns: minmax(0, 1fr); }
 }
