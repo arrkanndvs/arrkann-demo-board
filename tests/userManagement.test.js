@@ -4,10 +4,15 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { listStoreUsers, saveStoreUser } from "../server/userManagement.js";
 import { permissionsForRole } from "../server/permissions.js";
+import { staffAccessLabel } from "../shared/staffRoles.js";
 
 const db = new PGlite();
-const pool = { query: (sql, args) => db.query(sql, args), async connect() { return { query: (sql, args) => db.query(sql, args), release() {} }; } };
-let store, other, manager, corporate, membershipQuery;
+async function query(sql, args) {
+  const result = await db.query(sql, args);
+  return { ...result, rowCount: result.affectedRows || result.rows.length };
+}
+const pool = { query, async connect() { return { query, release() {} }; } };
+let store, other, manager, corporate, membershipQuery, loadIdentity, grantSql;
 function identity(id = manager, role = "manager", storeId = store, globalRole = "user") {
   return { id, dealerships: [{ id: storeId, code: storeId === store ? "TEST" : "OTHER", permissions: permissionsForRole(role, globalRole) }] };
 }
@@ -17,7 +22,7 @@ const user = (name, role = "technician") => ({ displayName: name, email: `${name
 
 before(async () => {
   await db.exec("CREATE ROLE demo_board_api; CREATE ROLE demo_board_staff;");
-  for (const file of ["001_multi_dealership_foundation", "002_demo_workflow_v2", "003_staff_auth_roles", "004_detail_claim_status", "005_notice_images", "006_technician_roster", "007_vin_last8", "008_store_user_management"]) {
+  for (const file of ["001_multi_dealership_foundation", "002_demo_workflow_v2", "003_staff_auth_roles", "004_detail_claim_status", "005_notice_images", "006_technician_roster", "007_vin_last8", "008_store_user_management", "009_global_user_access_audit"]) {
     await db.exec(await readFile(new URL(`../db/migrations/${file}.sql`, import.meta.url), "utf8"));
   }
   store = (await db.query("INSERT INTO dealerships (code,name) VALUES ('TEST','Test store') RETURNING id")).rows[0].id;
@@ -27,6 +32,9 @@ before(async () => {
   await db.query("INSERT INTO user_dealership_access (user_id,dealership_id,access_role) VALUES ($1,$2,'manager')", [manager,store]);
   const source = await readFile(new URL("../server/index.js", import.meta.url), "utf8");
   membershipQuery = /`(SELECT d\.id AS dealership_id, d\.code, d\.name, uda\.access_role[\s\S]*?)`/.exec(source)[1];
+  const identitySource = source.slice(source.indexOf("async function loadStaffIdentity("), source.indexOf("function dealershipCodeFromUrl("));
+  loadIdentity = new Function("staffPool", "permissionsForRole", `${identitySource}; return loadStaffIdentity;`)(pool, permissionsForRole);
+  grantSql = await readFile(new URL("../db/admin/grant_super_user.sql", import.meta.url), "utf8");
 });
 after(() => db.close());
 
@@ -115,4 +123,50 @@ test("migration grants support membership administration without granting global
     await assert.rejects(save(user("Staff Role Grant")), { status: 409 });
     await assert.rejects(db.query("INSERT INTO app_users (email,display_name,global_role) VALUES ('forbidden@arrkannrv.com','Forbidden','corporate')"), /permission denied/);
   } finally { await db.exec("RESET ROLE"); }
+});
+
+test("Super User is the global administrator label and has all management permissions", () => {
+  assert.equal(staffAccessLabel("system-admin", "manager"), "Super User");
+  assert.equal(staffAccessLabel("corporate", "manager"), "Corporate");
+  assert.equal(staffAccessLabel("user", "manager"), "Manager");
+  assert.ok(Object.values(permissionsForRole("technician", "system-admin")).every(Boolean));
+  assert.equal(permissionsForRole("manager", "user").multiDealership, false);
+});
+
+test("centrally approved promotion verifies identity and commits with its audit atomically", async () => {
+  const target = (await db.query("INSERT INTO app_users (display_name,email,auth_user_id,global_role) VALUES ('Synthetic Support','support@arrkannrv.com','synthetic-support','corporate') RETURNING id")).rows[0].id;
+  assert.equal((await db.query(grantSql, [target,"wrong@arrkannrv.com",manager,"Approved synthetic grant"])).rows.length, 0);
+  await assert.rejects(db.query(grantSql, [target,"support@arrkannrv.com",manager,""]), /check constraint/);
+  assert.equal((await db.query("SELECT global_role FROM app_users WHERE id=$1", [target])).rows[0].global_role, "corporate");
+  const result = await db.query(grantSql, [target,"support@arrkannrv.com",manager,"Approved synthetic grant"]);
+  assert.deepEqual(result.rows, [{ user_id: target, old_role: "corporate", new_role: "system-admin" }]);
+  assert.equal((await db.query(grantSql, [target,"support@arrkannrv.com",manager,"Repeat"])).rows.length, 0);
+  const events = (await db.query("SELECT actor_user_id, reason FROM global_user_access_activity WHERE user_id=$1", [target])).rows;
+  assert.deepEqual(events, [{ actor_user_id: manager, reason: "Approved synthetic grant" }]);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM user_dealership_access WHERE user_id=$1", [target])).rows[0].count, 0);
+});
+
+test("the actual identity loader grants Super Users every active store, including future stores, while managers stay local", async () => {
+  const support = await loadIdentity({ sub: "synthetic-support", email: "support@arrkannrv.com" });
+  assert.equal(support.globalRole, "system-admin");
+  assert.deepEqual(new Set(support.dealerships.map((row) => row.id)), new Set([store,other]));
+  const future = (await db.query("INSERT INTO dealerships (code,name) VALUES ('FUT','Future store') RETURNING id")).rows[0].id;
+  await db.query("INSERT INTO dealerships (code,name,is_active) VALUES ('OFF','Inactive store',false)");
+  const refreshed = await loadIdentity({ sub: "synthetic-support", email: "support@arrkannrv.com" });
+  assert.deepEqual(new Set(refreshed.dealerships.map((row) => row.id)), new Set([store,other,future]));
+  for (const access of refreshed.dealerships) assert.ok(Object.values(access.permissions).every(Boolean));
+  await saveStoreUser({ pool, identity: refreshed, dealershipCode: "OTHER", body: user("Other Store Support") });
+  const local = await loadIdentity({ sub: "synthetic-manager", email: "manager@arrkannrv.com" });
+  assert.deepEqual(local.dealerships.map((row) => row.id), [store]);
+  await assert.rejects(save(user("No Escalation"), { identity: local, dealershipCode: "OTHER" }), { status: 403 });
+  await assert.rejects(save({ ...user("No Escalation"), role: "system-admin" }), { status: 400 });
+  await assert.rejects(save({ ...user("No Escalation"), globalRole: "system-admin" }), { status: 400 });
+  await db.query("INSERT INTO user_dealership_access (user_id,dealership_id,access_role) VALUES ($1,$2,'manager')", [support.id,store]);
+  const listed = (await list()).find((row) => row.id === support.id);
+  assert.equal(listed.globalRole, "system-admin"); assert.equal(listed.editable, false);
+  await assert.rejects(save({ role: "technician", active: false }, { userId: support.id }), { status: 403 });
+  await db.query("UPDATE user_dealership_access SET is_active=false WHERE user_id=$1", [support.id]);
+  assert.equal((await loadIdentity({ sub: "synthetic-support" })).dealerships.length, 3);
+  await db.query("UPDATE app_users SET is_active=false WHERE id=$1", [support.id]);
+  assert.equal(await loadIdentity({ sub: "synthetic-support" }), null);
 });

@@ -1,4 +1,5 @@
 import { getAuthJwtToken } from "../auth/authClient";
+import type { StaffGlobalRole } from "../../shared/staffRoles.js";
 
 export type StaffNoteKind = "note" | "blocker";
 export type StaffPdiStatus = "not-started" | "in-progress" | "complete";
@@ -387,6 +388,7 @@ export interface ManagedStoreUser {
   displayName: string;
   email: string | null;
   role: StaffUserRole;
+  globalRole: StaffGlobalRole;
   active: boolean;
   accountActive: boolean;
   accountLinked: boolean;
@@ -412,4 +414,26 @@ export async function saveStoreUserAccess(dealershipCode: string, user: SaveStor
     `/api/staff/users${user.id ? `/${encodeURIComponent(user.id)}` : ""}`,
     { method: user.id ? "PATCH" : "POST", body: JSON.stringify(body) },
   );
+}
+
+export interface ManagedStore {
+  id: string;
+  code: string;
+  name: string;
+  timezone: string;
+  active: boolean;
+  defaultLayout: "landscape" | "portrait";
+  boardFirstPageSeconds: number;
+  boardOtherPageSeconds: number;
+  noticeDisplaySeconds: number;
+  kpisEnabled: boolean;
+  noticesEnabled: boolean;
+}
+export type StoreSettingsDraft = Omit<ManagedStore, "id"> & { id?: string };
+export async function loadStoreSettings(dealershipCode: string) {
+  return staffRequest<{ stores: ManagedStore[] }>(`/api/staff/stores?dealership=${encodeURIComponent(dealershipCode)}`, { method: "GET" });
+}
+export async function saveStoreSettings(store: StoreSettingsDraft) {
+  return staffRequest<{ ok: true; store: ManagedStore }>(`/api/staff/stores${store.id ? `/${encodeURIComponent(store.id)}` : ""}`,
+    { method: store.id ? "PATCH" : "POST", body: JSON.stringify(store) });
 }

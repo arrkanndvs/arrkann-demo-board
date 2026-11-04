@@ -6,7 +6,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { UsersPage } from "../src/app/UsersPage";
 
 afterEach(cleanup);
-const manager = { id: "self", displayName: "Manager", email: "manager@arrkannrv.com", role: "manager" as const, active: true, accountActive: true, accountLinked: true, editable: true };
+const manager = { id: "self", displayName: "Manager", email: "manager@arrkannrv.com", role: "manager" as const, globalRole: "user" as const, active: true, accountActive: true, accountLinked: true, editable: true };
 const staff = { ...manager, id: "staff", displayName: "Staff", email: "staff@arrkannrv.com", role: "technician" as const, accountLinked: false };
 test("manager can approve a user for this dealership; own access is protected and onboarding stays separate", async () => {
   const calls: unknown[] = [];
@@ -34,4 +34,13 @@ test("editing a store role or access keeps account identity read-only and retain
   assert.equal(rejected, true);
   assert.equal((screen.getByLabelText("Dealership role") as HTMLSelectElement).value, "admin");
   assert.equal((screen.getByRole("checkbox") as HTMLInputElement).checked, false);
+});
+
+test("Super User access is labelled across stores and cannot be granted or revoked locally", async () => {
+  const support = { ...manager, id: "support", displayName: "Support", email: "support@arrkannrv.com", globalRole: "system-admin" as const, active: false, editable: false };
+  render(<UsersPage dealershipCode="TEST" dealershipName="Test store" currentUserId="self"
+    loadUsers={async () => ({ users: [manager,support] })} saveUser={async () => { throw new Error("Must not save"); }} />);
+  await screen.findByText("Super User · All dealerships");
+  assert.equal((screen.getByRole("button", { name: "Edit access for support@arrkannrv.com" }) as HTMLButtonElement).disabled, true);
+  assert.equal(screen.queryByRole("option", { name: "Super User" }), null);
 });

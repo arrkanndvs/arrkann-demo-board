@@ -4907,3 +4907,7 @@ button, input, select { font: inherit; }
 .users-page .technicians-roster small { overflow-wrap: anywhere; }
 .users-setup { margin-top: 24px; padding: 24px; background: white; border: 1px solid #d7e0de; border-radius: 12px; overflow-wrap: anywhere; }
 .users-setup h2 { margin-top: 0; }
+.settings-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 28px; }
+.settings-nav a { padding: 10px 18px; color: #004851; background: white; border: 1px solid #c6d7d7; border-radius: 8px; text-decoration: none; font-weight: 700; }
+.settings-nav a[aria-current="page"] { background: #004851; color: white; }
+.stores-page select, .stores-page input[type="number"] { width: 100%; padding: 10px; border: 1px solid #c6d7d7; border-radius: 8px; box-sizing: border-box; font: inherit; }

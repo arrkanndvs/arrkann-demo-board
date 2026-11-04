@@ -9,10 +9,7 @@ import {
 } from "react";
 import { loadDisplayBootstrap, type DisplayWorkCatalogItem } from "../api/displayApi";
 import {
-  loadStoreUsers,
-  saveStoreUserAccess,
   loadStaffTechnicians,
-  saveStaffTechnician,
   type StaffTechnician,
   addDemoNote,
   archiveDemoRecord,
@@ -34,8 +31,10 @@ import { DeleteDemoDialog } from "./DeleteDemoDialog";
 import { announceDemoArchived, subscribeDemoArchived, excludeArchivedDemos } from "../api/demoChanges";
 import { NoticesPage } from "./NoticesPage";
 import { KpisPage } from "./KpisPage";
-import { TechniciansPage } from "./TechniciansPage";
-import { UsersPage } from "./UsersPage";
+import { SettingsPage } from "./SettingsPage";
+import { staffAccessLabel } from "../../shared/staffRoles.js";
+import { resolveSettingsTab } from "../../shared/settingsNavigation.js";
+import { StaffNav, WorkingDealershipSelector } from "./StaffNavigation";
 import { TechnicianSelect } from "./TechnicianSelect";
 
 type PdiStatus = Exclude<WorkStatus, "na">;
@@ -55,6 +54,8 @@ export interface StaffPermissions {
   manageKpis: boolean;
   manageUsers: boolean;
   manageTechnicians: boolean;
+  manageStoreSettings: boolean;
+  manageStores: boolean;
   manageCorporateNotices: boolean;
   multiDealership: boolean;
 }
@@ -308,47 +309,6 @@ function draftFromDemo(demo: StaffDemo): DemoDraft {
     subletScheduledDate: toDateInputValue(demo.sublet?.scheduledAt),
     notes: demo.notes.map((note) => ({ ...note })),
   };
-}
-
-function StaffNav({
-  section,
-  permissions,
-  dealershipCode,
-}: {
-  section: "shop" | "demos" | "notices" | "kpis" | "technicians" | "users";
-  dealershipCode: string;
-  permissions: StaffPermissions;
-}) {
-  return (
-    <nav className="staff-app__nav" aria-label="Staff workspace">
-      {permissions.shop && (
-        <a className={section === "shop" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=shop&dealership=${encodeURIComponent(dealershipCode)}`}>
-          Shop Status
-        </a>
-      )}
-      {permissions.manageDemos && (
-        <a className={section === "demos" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=demos&dealership=${encodeURIComponent(dealershipCode)}`}>
-          Demo Management
-        </a>
-      )}
-      {permissions.manageNotices && (
-        <a className={section === "notices" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=notices&dealership=${encodeURIComponent(dealershipCode)}`}>
-          Notices
-        </a>
-      )}
-      {permissions.manageTechnicians && (
-        <a className={section === "technicians" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=technicians&dealership=${encodeURIComponent(dealershipCode)}`}>Technicians</a>
-      )}
-      {permissions.manageUsers && (
-        <a className={section === "users" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=users&dealership=${encodeURIComponent(dealershipCode)}`}>Users</a>
-      )}
-      {permissions.manageKpis && (
-        <a className={section === "kpis" ? "staff-app__nav-link staff-app__nav-link--active" : "staff-app__nav-link"} href={`/?view=app&section=kpis&dealership=${encodeURIComponent(dealershipCode)}`}>
-          KPIs
-        </a>
-      )}
-    </nav>
-  );
 }
 
 function WorkChecklist({
@@ -1110,25 +1070,24 @@ export function StaffPage({
     manageKpis: false,
     manageUsers: false,
     manageTechnicians: false,
+    manageStoreSettings: false,
+    manageStores: false,
     manageCorporateNotices: false,
     multiDealership: false,
   };
-  const requestedSection: "shop" | "demos" | "notices" | "kpis" | "technicians" | "users" =
+  const settingsTab = resolveSettingsTab(sectionParam, new URLSearchParams(window.location.search).get("tab"));
+  const requestedSection: "shop" | "demos" | "notices" | "kpis" | "settings" =
     sectionParam === "shop"
       ? "shop"
       : sectionParam === "notices"
         ? "notices"
-        : sectionParam === "users"
-          ? "users"
-          : sectionParam === "technicians"
-            ? "technicians"
-            : sectionParam === "kpis"
-              ? "kpis"
-              : "demos";
-  const section: "shop" | "demos" | "notices" | "kpis" | "technicians" | "users" =
-    requestedSection === "users" && !permissions.manageUsers
-      ? (permissions.manageDemos ? "demos" : "shop")
-      : requestedSection === "technicians" && !permissions.manageTechnicians
+        : ["settings","users","technicians"].includes(sectionParam ?? "")
+          ? "settings"
+          : sectionParam === "kpis"
+            ? "kpis"
+            : "demos";
+  const section: "shop" | "demos" | "notices" | "kpis" | "settings" =
+    requestedSection === "settings" && !(permissions.manageStoreSettings || permissions.manageUsers || permissions.manageTechnicians)
       ? (permissions.manageDemos ? "demos" : "shop")
       : requestedSection === "kpis" && !permissions.manageKpis
       ? (permissions.manageDemos ? "demos" : "shop")
@@ -1167,7 +1126,7 @@ export function StaffPage({
   useEffect(() => {
     let mounted = true;
 
-    if (!access) { setLoading(false); return; }
+    if (!access || section === "settings") { setLoading(false); return; }
     loadDisplayBootstrap(dealershipCode, true)
       .then((data) => {
         if (!mounted) return;
@@ -1335,23 +1294,15 @@ export function StaffPage({
             <small>{dealershipName}</small>
           </span>
         </a>
-        {identity.dealerships.length > 1 && <label className="staff-store-selector">Dealership
-          <select aria-label="Active dealership" value={access?.code ?? ""} onChange={(event) => {
-            const url = new URL(window.location.href);
-            url.searchParams.set("dealership", event.target.value);
-            window.location.assign(url.toString());
-          }}>
-            {!access && <option value="">Select a dealership</option>}
-            {identity.dealerships.map((store) => <option key={store.id} value={store.code}>{store.name}</option>)}
-          </select>
-        </label>}
+        <WorkingDealershipSelector identity={identity} dealershipCode={access?.code ?? ""} />
         <StaffNav section={section} permissions={permissions} dealershipCode={access?.code ?? dealershipCode} />
         <div className="staff-app__identity">
           <span className={source === "live" ? "staff-data-source staff-data-source--live" : "staff-data-source"}>
             {source === "live" ? "● LIVE DATA" : "● DATA ERROR"}
           </span>
           <span className="staff-user-name">{identity.displayName}</span>
-          <strong>{access?.role ?? identity.globalRole}</strong>
+          <strong>{staffAccessLabel(identity.globalRole, access?.role)}</strong>
+          {identity.globalRole === "system-admin" && <small>All dealerships</small>}
           <button type="button" className="staff-signout" onClick={onSignOut}>Sign Out</button>
         </div>
       </header>
@@ -1359,12 +1310,8 @@ export function StaffPage({
       <div className="staff-app__content">
         {!access ? (
           <div className="staff-empty" role="alert"><strong>You do not have access to this dealership.</strong><p>Open a dealership assigned to your account.</p></div>
-        ) : section === "users" ? (
-          <UsersPage key={dealershipCode} dealershipCode={dealershipCode} dealershipName={dealershipName} currentUserId={identity.id}
-            loadUsers={loadStoreUsers} saveUser={saveStoreUserAccess} />
-        ) : section === "technicians" ? (
-          <TechniciansPage key={access?.code ?? dealershipCode} dealershipCode={access?.code ?? dealershipCode} dealershipName={dealershipName}
-            loadTechnicians={loadStaffTechnicians} saveTechnician={saveStaffTechnician} />
+        ) : section === "settings" ? (
+          <SettingsPage dealershipCode={dealershipCode} dealershipName={dealershipName} identity={identity} permissions={permissions} tab={settingsTab} />
         ) : loading ? (
           <div className="staff-loading">Loading {dealershipName} Demo data…</div>
         ) : loadError && demos.length === 0 ? (

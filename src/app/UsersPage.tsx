@@ -1,5 +1,6 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 import type { ManagedStoreUser, SaveStoreUserPayload, StaffUserRole } from "../api/staffApi";
+import { staffAccessLabel } from "../../shared/staffRoles.js";
 
 const freshDraft = (): SaveStoreUserPayload => ({ displayName: "", email: "", role: "technician", active: true });
 const roleNames = { technician: "Technician", admin: "Admin", manager: "Manager" };
@@ -46,7 +47,7 @@ export function UsersPage({ dealershipCode, dealershipName, currentUserId, loadU
   return (
     <section className="technicians-page users-page">
       <div><h1>Users</h1><p>Manage sign-in access to {dealershipName}. Changes apply only to this dealership.</p></div>
-      <p>Technicians update shop progress. Admins also manage demos and notices. Managers also manage KPIs, technicians and users.</p>
+      <p>Technicians update shop progress. Admins also manage demos and notices. Managers also manage KPIs, technicians and users. Super Users can administer every dealership using the dealership selector.</p>
       {error && <div role="alert" className="auth-message auth-message--error">{error} <button type="button" disabled={saving} onClick={() => {
         setLoading(true); setError(null);
         void reload().catch((failure) => setError(failure instanceof Error ? failure.message : "Unable to load users")).finally(() => setLoading(false));
@@ -59,7 +60,7 @@ export function UsersPage({ dealershipCode, dealershipName, currentUserId, loadU
           {loading ? <p>Loading users…</p> : visible.length === 0 ? <p>No users found for this dealership.</p> : <ul>{visible.map((user) => <li key={user.id}>
             <div><strong>{user.displayName}{user.id === currentUserId ? " (you)" : ""}</strong>
               <small>{user.email ?? "No email configured"}</small>
-              <small>{roleNames[user.role]} · {!user.accountActive ? "Account disabled centrally" : !user.active ? "Store access disabled" : user.accountLinked ? "Active" : "Approved — awaiting first sign-in"}</small>
+              <small>{staffAccessLabel(user.globalRole, user.role)} · {!user.accountActive ? "Account disabled centrally" : user.globalRole === "corporate" || user.globalRole === "system-admin" ? "All dealerships" : !user.active ? "Store access disabled" : user.accountLinked ? "Active" : "Approved — awaiting first sign-in"}</small>
               {!user.editable && <small>Administered centrally</small>}
             </div>
             <button className="staff-secondary-button" type="button" disabled={saving || !user.editable || user.id === currentUserId}
