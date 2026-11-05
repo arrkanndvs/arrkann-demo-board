@@ -4533,14 +4533,21 @@ button, input, select { font: inherit; }
 
 .board-shell--portrait .notice-page--image-text .notice-page__content {
   grid-template-columns: 1fr;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 24px;
-  align-content: center;
+  grid-template-rows: max-content max-content;
+  gap: clamp(16px, 2vh, 32px);
+  align-content: start;
+  padding-block: clamp(20px, 4vh, 64px);
   text-align: center;
 }
 
 .board-shell--portrait .notice-page--image-text .notice-page__image-wrap {
-  height: min(46vh, 700px);
+  height: auto;
+  max-height: min(38vh, 640px);
+}
+
+.board-shell--portrait .notice-page--image-text .notice-page__image {
+  height: auto;
+  max-height: inherit;
 }
 
 .board-shell--portrait .notice-page--image-text .notice-page__rich-text {
