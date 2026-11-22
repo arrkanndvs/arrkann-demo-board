@@ -1,5 +1,5 @@
 import { displayPageHref } from "../../shared/dealershipContext.js";
-import { advanceDisplayRotation, initialDisplayRotation } from "./displayRotation";
+import { advanceDisplayRotation, initialDisplayRotation, restartBoardPass } from "./displayRotation";
 import { paginatePortraitGroups } from "./pagination";
 import { portraitCardHeight } from "./ProPakOptions";
 import { PortraitDemoCard, workLabel } from "./PortraitDemoCard";
@@ -528,8 +528,9 @@ export function BoardPage() {
   }, [boardPageCount, activeNotices.length, pageIndex, pageDuration]);
 
   useEffect(() => {
-    // A pagination/notice-count change starts a fresh, valid board pass.
-    setRotation(initialDisplayRotation);
+    // Remeasurement or notice changes restart at the board without losing
+    // our place in the notice queue on every live-data refresh.
+    setRotation((current) => restartBoardPass(current, activeNotices.length));
   }, [boardPageCount, activeNotices.length]);
 
   useEffect(() => {
