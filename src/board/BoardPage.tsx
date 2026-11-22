@@ -1,4 +1,5 @@
 import { displayPageHref } from "../../shared/dealershipContext.js";
+import { advanceDisplayRotation, initialDisplayRotation } from "./displayRotation";
 import { paginatePortraitGroups } from "./pagination";
 import { portraitCardHeight } from "./ProPakOptions";
 import { PortraitDemoCard, workLabel } from "./PortraitDemoCard";
@@ -361,7 +362,8 @@ function DemoRow({ demo, portrait = false, minHeight }: { demo: PortraitDisplayD
 
 export function BoardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
+  const [rotation, setRotation] = useState(initialDisplayRotation);
+  const { pageIndex } = rotation;
   const [displayData, setDisplayData] = useState<DisplayBootstrap | null>(null);
   const scheduleRef = useRef<HTMLElement>(null);
   const measurementRef = useRef<HTMLDivElement>(null);
@@ -408,7 +410,7 @@ export function BoardPage() {
     () => noticeItems.filter((item) => isNoticeActive(item, todayStart)),
     [noticeItems, todayStart.getTime()],
   );
-  const boardPageCount = pages.length;
+  const boardPageCount = Math.max(1, pages.length);
   const cycleSlideCount = boardPageCount + activeNotices.length;
   const isNoticeSlide = activeNotices.length > 0 && pageIndex >= boardPageCount;
   const noticeIndex = isNoticeSlide ? pageIndex - boardPageCount : -1;
@@ -519,20 +521,16 @@ export function BoardPage() {
     if (cycleSlideCount <= 1) return;
 
     const timer = window.setTimeout(() => {
-      setPageIndex((current) => (current + 1) % cycleSlideCount);
+      setRotation((current) => advanceDisplayRotation(current, boardPageCount, activeNotices.length));
     }, pageDuration);
 
     return () => window.clearTimeout(timer);
-  }, [cycleSlideCount, pageIndex, pageDuration]);
+  }, [boardPageCount, activeNotices.length, pageIndex, pageDuration]);
 
   useEffect(() => {
-    if (cycleSlideCount === 0) {
-      if (pageIndex !== 0) setPageIndex(0);
-      return;
-    }
-
-    if (pageIndex >= cycleSlideCount) setPageIndex(0);
-  }, [cycleSlideCount, pageIndex]);
+    // A pagination/notice-count change starts a fresh, valid board pass.
+    setRotation(initialDisplayRotation);
+  }, [boardPageCount, activeNotices.length]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -688,7 +686,7 @@ export function BoardPage() {
                       aria-label={noticeDot
                         ? `Show notice ${index - boardPageCount + 1}`
                         : `Show board page ${index + 1}`}
-                      onClick={() => setPageIndex(index)}
+                      onClick={() => setRotation((current) => ({ ...current, pageIndex: index }))}
                     />
                   );
                 })}
