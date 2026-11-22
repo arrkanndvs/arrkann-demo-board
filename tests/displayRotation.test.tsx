@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advanceDisplayRotation, initialDisplayRotation } from "../src/board/displayRotation";
+import { advanceDisplayRotation, initialDisplayRotation, restartBoardPass } from "../src/board/displayRotation";
 
 function sequence(boardPages: number, notices: number, steps: number) {
   let current = initialDisplayRotation;
@@ -27,6 +27,15 @@ test("no notices retains normal board pagination, including a single static page
 
 test("one notice alternates with full board passes", () => {
   assert.deepEqual(sequence(2, 1, 7), [0, 1, 2, 0, 1, 2, 0]);
+});
+
+test("portrait remeasurement restarts the board without restarting the notice queue", () => {
+  const afterNoticeOne = advanceDisplayRotation({ pageIndex: 2, nextNoticeIndex: 0 }, 2, 3);
+  const remeasured = restartBoardPass(afterNoticeOne, 3);
+  assert.equal(advanceDisplayRotation(remeasured, 1, 3).pageIndex, 2); // notice 2
+  assert.deepEqual(restartBoardPass({ pageIndex: 4, nextNoticeIndex: 2 }, 1),
+    { pageIndex: 0, nextNoticeIndex: 0 });
+  assert.deepEqual(restartBoardPass(afterNoticeOne, 0), initialDisplayRotation);
 });
 
 test("an empty board still appears between notices", () => {
