@@ -11,6 +11,6 @@ notice uses its own `displaySeconds` or the default `noticeDisplaySeconds`.
 
 With no active notices, the board pages rotate normally. With no demos, the
 empty board remains visible between notices. Pagination or active-notice count
-changes restart at the board. Manually selecting a notice returns to the board
+changes restart at the board while retaining the pending notice position. Manually selecting a notice returns to the board
 before advancing to the following notice. Data polling and API behaviour are
 unchanged; this rotation runs entirely in the browser.
