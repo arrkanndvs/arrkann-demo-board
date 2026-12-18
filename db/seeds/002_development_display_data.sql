@@ -1,0 +1,12 @@
+-- Development data already loaded into the Neon development branch.
+-- This file documents the intended seeded display state without containing customer production data.
+-- Use the staff UI/API for future operational records once write endpoints are available.
+
+-- Expected Calgary East development dataset:
+-- 23 synthetic Demo records spanning seven days
+-- 1 published KPI period
+-- 2 dealership Notices (one current celebration and one future customer-review example)
+-- 6 synthetic employees assigned to Calgary East
+--
+-- The first legacy sample customer name was replaced with "Morrison" before database seeding
+-- so development data is clearly synthetic.

@@ -1,0 +1,31 @@
+import React from "react";
+import "./dom.js";
+import { test, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { StoresPage } from "../src/app/StoresPage";
+import type { ManagedStore, StoreSettingsDraft } from "../src/api/staffApi";
+afterEach(cleanup);
+const store: ManagedStore = { id:"store",code:"TEST",name:"Test dealership",timezone:"America/Edmonton",active:true,defaultLayout:"landscape",boardFirstPageSeconds:15,boardOtherPageSeconds:10,noticeDisplaySeconds:15,kpisEnabled:true,noticesEnabled:true };
+test("managers edit the current store without global store lifecycle controls", async () => {
+  const calls: StoreSettingsDraft[] = [];
+  render(<StoresPage dealershipCode="TEST" canManageStores={false} loadStores={async()=>({stores:[store]})} saveStore={async(draft)=>{calls.push(draft);return{store:{...store,...draft}};}} onSaved={()=>{}} />);
+  await screen.findByLabelText("Store name");
+  assert.equal(screen.queryByRole("button",{name:"Add dealership"}),null);
+  assert.equal(screen.queryByRole("checkbox",{name:"Dealership active"}),null);
+  assert.equal((screen.getByLabelText("Store code") as HTMLInputElement).disabled,true);
+  fireEvent.change(screen.getByLabelText("Store name"),{target:{value:"Renamed dealership"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save store settings"}));
+  await waitFor(()=>assert.equal(calls[0]?.name,"Renamed dealership"));
+});
+test("Super Users can add a dealership and retain the draft after a failed save", async () => {
+  const calls: StoreSettingsDraft[] = [];
+  render(<StoresPage dealershipCode="TEST" canManageStores loadStores={async()=>({stores:[store]})} saveStore={async(draft)=>{calls.push(draft);throw new Error("Synthetic duplicate code");}} onSaved={()=>{}} />);
+  fireEvent.click(await screen.findByRole("button",{name:"Add dealership"}));
+  fireEvent.change(screen.getByLabelText("Store code"),{target:{value:"edm"}});
+  fireEvent.change(screen.getByLabelText("Store name"),{target:{value:"Edmonton"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save store settings"}));
+  await screen.findByRole("alert");
+  assert.equal(calls[0].code,"EDM"); assert.equal(calls[0].id,undefined);
+  assert.equal((screen.getByLabelText("Store name") as HTMLInputElement).value,"Edmonton");
+});
